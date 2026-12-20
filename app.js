@@ -154,6 +154,11 @@ function toCam(){
   if(busy)return;
   lastPhoto=null;parts=null;resetReels();showView('cam');render();setActions([['СНЯТЬ ФОТО',shoot]]);
 }
+function nextGuest(){
+  if(busy)return;
+  $('name').value='';
+  toCam();
+}
 function afterPhoto(src){
   $('still').src=src;parts=null;resetReels();render();showView('review');
   setActions([['ОК, КРУТИМ!',runSlots],['ПЕРЕСНЯТЬ',toCam]]);
@@ -182,35 +187,43 @@ function spinReel(el,pool,final,dur){
 }
 async function runSlots(){
   if(busy)return;busy=true;setActions([]);
-  if(!writeCh){try{await connectPrinter();}catch(e){log('принтер: '+errText(e));}}
-  const th=choice(WISH.themes),ev=choice(th.events);
-  let en;do{en=choice(WISH.endings);}while(en===lastEnding&&WISH.endings.length>1);lastEnding=en;
-  showView('slots');resetReels();$('slot').classList.remove('pull');void $('slot').offsetWidth;$('slot').classList.add('pull');
-  await Promise.all([
-    spinReel($('r1'),WISH.themes.map(t=>t.name),th.name,1500),
-    spinReel($('r2'),WISH.themes.flatMap(t=>t.events),ev,2500),
-    spinReel($('r3'),WISH.endings,en,3500)
-  ]);
-  parts={ev,en};render();window.sfx&&sfx('fanfare');
-  await sleep(900);
-  busy=false;
-  await printNow();
+  let ok=false;
+  try{
+    if(!writeCh){try{await connectPrinter();}catch(e){log('принтер: '+errText(e));}}
+    const th=choice(WISH.themes),ev=choice(th.events);
+    let en;do{en=choice(WISH.endings);}while(en===lastEnding&&WISH.endings.length>1);lastEnding=en;
+    showView('slots');resetReels();$('slot').classList.remove('pull');void $('slot').offsetWidth;$('slot').classList.add('pull');
+    await Promise.all([
+      spinReel($('r1'),WISH.themes.map(t=>t.name),th.name,1500),
+      spinReel($('r2'),WISH.themes.flatMap(t=>t.events),ev,2500),
+      spinReel($('r3'),WISH.endings,en,3500)
+    ]);
+    parts={ev,en};render();window.sfx&&sfx('fanfare');
+    window.manReact&&manReact(th.name);
+    await sleep(900);
+    ok=true;
+  }catch(e){
+    log('ОШИБКА '+errText(e));alert('Ошибка: '+errText(e));
+  }finally{
+    busy=false;
+  }
+  if(ok){await printNow();}
+  else{showView('review');setActions([['ОК, КРУТИМ!',runSlots],['ПЕРЕСНЯТЬ',toCam]]);}
 }
 async function printNow(){
   if(!writeCh){
     alert('Принтер не подключён. Нажми «ПРИНТЕР», потом «ПЕЧАТЬ ЕЩЁ РАЗ».');
-    setActions([['ПЕЧАТЬ ЕЩЁ РАЗ',printNow],['СЛЕДУЮЩИЙ ГОСТЬ',toCam]]);return;
+    setActions([['ПЕЧАТЬ ЕЩЁ РАЗ',printNow],['СЛЕДУЮЩИЙ ГОСТЬ',nextGuest]]);return;
   }
   busy=true;setActions([['ПЕЧАТАЮ...',()=>{}]]);
   try{await printCanvas($('preview'));window.sfx&&sfx('done');}
   catch(e){log('ОШИБКА '+errText(e));alert('Ошибка печати: '+errText(e));}
   busy=false;
-  setActions([['СЛЕДУЮЩИЙ ГОСТЬ',toCam],['ПЕЧАТЬ ЕЩЁ РАЗ',printNow]]);
+  setActions([['СЛЕДУЮЩИЙ ГОСТЬ',nextGuest],['ПЕЧАТЬ ЕЩЁ РАЗ',printNow]]);
 }
 
 // ---------- Обработчики ----------
 $('btnPrinter').onclick=async()=>{log('нажато; bluetooth='+!!navigator.bluetooth);try{await connectPrinter();}catch(e){log('ОШИБКА '+errText(e));alert('Ошибка: '+errText(e));}};
-$('btnKb').onclick=()=>$('name').blur();
 $('name').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();});
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{lastPhoto=im;afterPhoto(im.src);};im.src=URL.createObjectURL(f);};
 startCam();toCam();

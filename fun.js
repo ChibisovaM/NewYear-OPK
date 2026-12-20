@@ -10,7 +10,7 @@ function spriteURL(rows,pal){
   rows.forEach((r,y)=>{for(let i=0;i<r.length;i++){const k=r[i];if(pal[k]){x.fillStyle=pal[k];x.fillRect(i,y,1,1);}}});
   return c.toDataURL();
 }
-const MAN_ROWS=['...KKK...','..KKKKK..','..WWWWW..','..WCWCW..','..WWOWW..','..GGGGG..','.GRRRRRG.','GGRRWRRGG','GGRRRRRGG','.DDDDDDD.','.WWWWWWW.','WWWWWWWWW','.WWWWWWW.'];
+const MAN_ROWS=['....KKK....','...KKKKK...','...WWWWW...','...WCWCW...','...WWOWW...','...GGWGG...','.GGRRWRRGG.','GGRRWCWRRGG','GGRRWWWRRGG','.DDDWWWDDD.','..WWWWWWW..','.WWWWWWWWW.','..WWWWWWW..'];
 const MAN=spriteURL(MAN_ROWS,{K:'#0d1330',W:'#f4f7ff',C:'#0d1330',O:'#ff8a1f',G:'#a9aab5',R:'#e03a30',D:'#9b2420'});
 function mkSprite(url,rows,scale,cls,parent){
   const im=new Image();im.src=url;im.className='sprite '+cls;im.draggable=false;
@@ -72,7 +72,7 @@ window.sfx=function(name){
     case 'sparkle':seq([1319,1568,2093,1568,2637],0.1,'triangle',0.5,0.08);break;
   }
 };
-document.addEventListener('pointerdown',ensureAudio);
+document.addEventListener('pointerdown',ensureAudio,true);
 updSndBtn();
 $('btnSnd').addEventListener('click',e=>{e.stopPropagation();sndOn=!sndOn;localStorage.setItem('snd',sndOn?'1':'0');ensureAudio();applyGain();updSndBtn();if(sndOn)sfx('sparkle');});
 
@@ -97,13 +97,27 @@ function snowBurst(x,y){
     p.animate([{transform:'translate(0,0)',opacity:1},{transform:'translate('+Math.cos(a)*r+'px,'+(Math.sin(a)*r-30)+'px)',opacity:0}],{duration:900,easing:'steps(6)'}).onfinish=()=>p.remove();
   }
 }
+let lastSay='';
+function pick(arr){let s;do{s=arr[Math.floor(Math.random()*arr.length)];}while(s===lastSay&&arr.length>1);lastSay=s;return s;}
+function manSay(text,t){t=t||2.6;pause=t;bubT=t+0.6;bub.textContent=text;bub.style.display='block';}
+const REACT={
+  'ПАРТНЁРКА':['Партнёрка? Я бы сначала спросил в чате','Спонсор ответил? Это точно не снегирь?','Логотип сразу в векторе — это мечта'],
+  'ЯЧЕЙКА':['Ячейка сама не увезётся, но звучит красиво','Ячейка в 2027? Ждём заявку до вечера'],
+  'РАЗРЕШЕНИЯ':['Разрешение без трёх подписей? Мечтай!','Пропуск одобрен. И печать на месте. Фантастика'],
+  'ТЕХНИКИ':['Микрофон нашёлся. Я в шоке','Техники говорят «всё работает». Я не верю'],
+  'ВОЛОНТЁРЫ':['Волонтёры пришли вовремя? Это магия','Волонтёров хватит. Даже мне роль найдётся'],
+  'ДИЗАЙН':['Утверждено с первого раза? Беру в рамку','Макет без правок — это легенда']
+};
+const TOUCH=['Зачем трогаешь?','Это не кнопка!','Руки прочь от команды!','Они и так заняты — у них дедлайн','Я всё вижу','Хватит тыкать, они стесняются','Не мешай им позировать'];
+window.manReact=name=>{const l=REACT[name];if(l)manSay(pick(l),3.4);};
 man.addEventListener('pointerdown',e=>{
-  e.stopPropagation();
-  pause=1.6;bubT=2.2;
-  bub.textContent=PHRASES[Math.floor(Math.random()*PHRASES.length)];bub.style.display='block';
+  e.stopPropagation();ensureAudio();
+  manSay(pick(PHRASES),2.2);
   const r=man.getBoundingClientRect();snowBurst(r.left+r.width/2,r.top+r.height/2);
   sfx('sparkle');
 });
+const heroEl=$('hero');
+if(heroEl)heroEl.addEventListener('pointerdown',()=>{manSay(pick(TOUCH),2.6);sfx('tick');});
 let mx=rnd(20,innerWidth-80),mdir=1,mt=0;
 let last=performance.now();
 function frame(now){
@@ -115,7 +129,7 @@ function frame(now){
   }
   mt+=dt;
   if(pause>0)pause-=dt;else mx+=mdir*24*dt;
-  if(mx>innerWidth-44){mdir=-1;}else if(mx<4){mdir=1;}
+  if(mx>innerWidth-48){mdir=-1;}else if(mx<4){mdir=1;}
   const jy=0;
   const bob=pause>0?0:(Math.floor(mt*5)%2)*3;
   man.style.transform='translate3d('+(mx|0)+'px,'+(-(bob+jy)|0)+'px,0) scaleX('+(mdir)+')';
