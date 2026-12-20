@@ -141,8 +141,8 @@ function pxDraw(ctx,t,x,y,k,al){
   const id=p.getImageData(0,0,w,10),d=id.data;
   for(let i=3;i<d.length;i+=4){d[i]=d[i]>110?255:0;d[i-3]=d[i-2]=d[i-1]=0;}
   p.putImageData(id,0,0);
-  const dw=w*k,x0=Math.round(al==='center'?x-dw/2:al==='right'?x-dw:x);
-  ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(pxc,0,0,w,10,x0,y,dw,10*k);ctx.restore();
+  const dw=Math.round(w*k),dh=Math.round(10*k),x0=Math.round(al==='center'?x-dw/2:al==='right'?x-dw:x);
+  ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(pxc,0,0,w,10,x0,Math.round(y),dw,dh);ctx.restore();
 }
 function wrapChars(text,maxC){
   const lines=[];let l='';
@@ -166,6 +166,7 @@ function render(){
     let n=cols-l.length-r.length;if(n<2){l=l.slice(0,Math.max(1,cols-r.length-2));n=cols-l.length-r.length;}
     mono(l+(fill||'.').repeat(Math.max(1,n))+r,M,y,fs,'left');};
   const px=(t,x,y,k,al)=>pxDraw(ctx,t,x,y,k,al);
+  const pxFit=(t,x,y,maxK,wmax,al)=>{const k=Math.max(0.75,Math.min(maxK,wmax/(Math.max(1,String(t).length)*8)));px(t,x,y,k,al);return k;};
   const rowPx=(l,r,k,y)=>{const cols=Math.floor((W-2*M)/(8*k));let n=cols-l.length-r.length;if(n<1){l=l.slice(0,Math.max(1,cols-r.length-1));n=Math.max(1,cols-l.length-r.length);}px(l+' '.repeat(n)+r,M,y,k,'left');};
   const line=y=>{ctx.save();ctx.strokeStyle='#000';ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(M,y);ctx.lineTo(W-M,y);ctx.stroke();ctx.restore();};
   const bmp=(rows,x0,y0,S)=>{ctx.fillStyle='#000';rows.forEach((r,ry)=>{for(let rx=0;rx<r.length;rx++)if(r[rx]==='#')ctx.fillRect(x0+rx*S,y0+ry*S,S,S);});};
@@ -186,14 +187,13 @@ function render(){
     line(y);y+=8;
   }else if(st==='pixel'){
     bmp(TREEBMP,M,y,TS);bmp(LOGOBMP,W-M-LW,y,1);
-    const hh=Math.max(TH,LH);
-    px('* 2027 *',W/2,y+Math.round((hh-16)/2),2,'center');
-    y+=hh+6;
-    const tk=title.length*16<=W-2*M?2:1;
-    px(title,W/2,y,tk,'center');y+=8*tk+6;
-    px(org,W/2,y,1,'center');y+=14;
+    const hh=Math.max(TH,LH),tav=W-2*M-2*Math.max(TW,LW)-16,tk=Math.max(0.75,Math.min(2,tav/(Math.max(1,title.length)*8)));
+    px(title,W/2,y+Math.round((hh-8*tk)/2),tk,'center');
+    y+=hh+4;
+    const ok=pxFit(org,W/2,y+2,1.5,W-2*M,'center');y+=Math.round(8*ok)+10;
+    line(y);y+=10;
+    rowPx(rn,dateS,1.5,y);y+=20;
     line(y);y+=8;
-    rowPx(rn,dateS,1,y);y+=14;
   }else{
     const tfs=fit(title,20,12,W/2,y,W-2*M);y+=tfs+8;
     mono(org,W/2,y+10,12,'center');y+=18;
@@ -212,10 +212,9 @@ function render(){
   // ---- пожелание
   if(st==='pixel'){
     const src=text||'Здесь появится пожелание от студкомиссии';
-    let k=2,lines=wrapChars(src,Math.floor((W-2*M)/16));
-    if(lines.length*24>300){k=1;lines=wrapChars(src,Math.floor((W-2*M)/8));}
-    const gap=k===2?8:6;
-    for(const l of lines){px(l,W/2,y,k,'center');y+=8*k+gap;}
+    let kk=2,lines=[],gap=8;
+    for(const cand of [2,1.5,1]){kk=cand;gap=Math.round(cand*4);lines=wrapChars(src,Math.floor((W-2*M)/(8*cand)));if(lines.length*(8*cand+gap)<=300)break;}
+    for(const l of lines){px(l,W/2,y,kk,'center');y+=Math.round(8*kk)+gap;}
   }else if(text){
     let fs=21,lines=[];
     for(;fs>=13;fs--){ctx.font='bold '+fs+'px '+SANS;lines=wrap(ctx,text,W-2*M);if(lines.length*(fs+7)<=300)break;}
@@ -232,7 +231,7 @@ function render(){
     mono('Спасибо! Приходите ещё',W/2,y+16,16,'center');y+=22;
   }else if(st==='pixel'){
     rowPx('ИТОГО:','1 ПОЖЕЛАНИЕ',2,y);y+=24;
-    px('Спасибо! Приходите ещё',W/2,y,2,'center');y+=20;
+    pxFit('Спасибо! Приходите ещё',W/2,y,2,W-2*M,'center');y+=20;
   }else{
     mono('Спасибо! Приходите ещё',W/2,y+12,12,'center');y+=18;
   }
@@ -246,7 +245,7 @@ function render(){
 // ---------- Очередь печати, статистика, лента ----------
 const lsGet=(k,dflt)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?dflt:v;}catch(e){return dflt;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){log('память переполнена: '+k);}};
-let queue=lsGet('pq',[]),feed=lsGet('feed',[]),flushing=false,printing=false;
+let queue=lsGet('pq',[]),feed=lsGet('feed',[]).slice(0,4),flushing=false,printing=false;
 let stats=Object.assign({printed:0,wishes:0,themes:{},endings:{},events:{}},lsGet('stats',{}));
 let phase='cam',idleT=null;
 function updQueueUI(){const n=queue.length,q=$('qpill');if(q){q.textContent='в очереди: '+n;q.classList.toggle('hidden',!n);}const qi=$('qinfo');if(qi)qi.textContent='Очередь печати: '+n;}
@@ -288,8 +287,8 @@ function drawFeed(isNew){
 function addFeed(cv){
   const w=120,h=Math.round(cv.height*w/cv.width),c=document.createElement('canvas');c.width=w;c.height=h;
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(cv,0,0,w,h);
-  feed.unshift(c.toDataURL('image/png'));if(feed.length>12)feed.length=12;
-  try{localStorage.setItem('feed',JSON.stringify(feed));}catch(e){feed.length=5;}
+  feed.unshift(c.toDataURL('image/png'));if(feed.length>4)feed.length=4;
+  try{localStorage.setItem('feed',JSON.stringify(feed));}catch(e){feed.length=2;}
   drawFeed(true);
 }
 function setPhase(p){phase=p;const s=$('slot');if(s)s.classList.toggle('ready',p==='review');armIdle();}

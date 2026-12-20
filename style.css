@@ -1,3 +1,4 @@
+@font-face{font-family:'Press Start 2P';src:url('PressStart2P-Regular.ttf') format('truetype'),url('press-start-2p.woff2') format('woff2');font-display:block}
 *{box-sizing:border-box}
 :root{--navy:#1a2457;--navy2:#26357c;--sand:#d6c3a0;--sand2:#a8946b;--gold:#ffe074;--snow:#eaf1fb;--green:#1e4d36;--red:#c8312b;--ink:#0d1330}
 html,body{height:100%}
@@ -60,6 +61,7 @@ label.file{background:var(--snow);border:3px solid var(--ink);padding:10px;curso
 #log{font-family:'Courier New',monospace;font-size:11px;color:var(--green);max-height:200px;overflow:auto;white-space:pre-wrap;margin:10px 0 0}
 
 .sprite{position:fixed;image-rendering:pixelated;pointer-events:none;z-index:15}
+.sprite.cop{bottom:4px;left:0;z-index:6}
 .sprite.snowman{bottom:4px;left:0;z-index:6;pointer-events:auto;cursor:pointer;touch-action:manipulation}
 .bubble{position:fixed;left:0;bottom:0;z-index:7;max-width:190px;padding:7px 9px;background:var(--sand);color:var(--ink);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-size:8px;line-height:1.5;text-align:center;pointer-events:none}
 .burst{position:fixed;background:#fff;pointer-events:none;z-index:8}

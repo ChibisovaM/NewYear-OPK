@@ -15,6 +15,12 @@ const MAN=spriteURL(MAN_ROWS,{K:'#0d1330',W:'#f4f7ff',C:'#0d1330',O:'#ff8a1f',G:
 const MAN_WAVE_ROWS=['....KKK....','...KKKKK...','...WWWWW...','...WCWCW...','...WWOWW.GG','...GGWGG.GG','.GGRRWRRGG.','GGRRWCWRR..','GGRRWWWRR..','.DDDWWWDDD.','..WWWWWWW..','.WWWWWWWWW.','..WWWWWWW..'];
 const MAN_W=spriteURL(MAN_WAVE_ROWS,{K:'#0d1330',W:'#f4f7ff',C:'#0d1330',O:'#ff8a1f',G:'#a9aab5',R:'#e03a30',D:'#9b2420'});
 new Image().src=MAN_W;
+const MAN_SC_ROWS=['....KKK....','...KKKKK...','...WWWWW...','...WCWCW...','...WWOWW...','...GGWGG...','.GGRRWRRGG.','GGRRWCWRRGG','GGRRWWWRRGG','.DDDWWWDDDY','..WWWWWWW.Y','.WWWWWWWWWY','..WWWWWWWY.','YYYYYYYYYYY','KKK.....KKK'];
+const MAN_SC=spriteURL(MAN_SC_ROWS,{K:'#0d1330',W:'#f4f7ff',C:'#0d1330',O:'#ff8a1f',G:'#a9aab5',R:'#e03a30',D:'#9b2420',Y:'#ffd23a'});
+const COP_ROWS=['....AA..BB....','...WWWWWWWW...','..WKKWWWWKKW..','WWWWWWWWWWWWWW','KKKKKKKKKKKKKK','KKKKKKKKKKKKKK','..KKK....KKK..','..KKK....KKK..'];
+const COP1=spriteURL(COP_ROWS,{W:'#f4f7ff',K:'#0d1330',A:'#ff3a3a',B:'#3a7aff'});
+const COP2=spriteURL(COP_ROWS,{W:'#f4f7ff',K:'#0d1330',A:'#3a7aff',B:'#ff3a3a'});
+new Image().src=MAN_SC;new Image().src=COP1;new Image().src=COP2;
 function mkSprite(url,rows,scale,cls,parent){
   const im=new Image();im.src=url;im.className='sprite '+cls;im.draggable=false;
   im.style.width=rows[0].length*scale+'px';im.style.height=rows.length*scale+'px';
@@ -110,6 +116,8 @@ window.sfx=function(name){
     case 'boom':noise(t,0.4,0.6);tone(sfxGain,t,220,0.3,'sawtooth',0.4,40);break;
     case 'jingle':seq([1568,1760,1568,1976,1568,1760],0.12,'triangle',0.5,0.09);break;
     case 'lever':noise(t,0.1,0.5);tone(sfxGain,t,700,0.28,'sawtooth',0.35,140);tone(sfxGain,t+0.3,180,0.08,'square',0.5);break;
+    case 'scooter':noise(t,0.25,0.3);tone(sfxGain,t,90,0.6,'sawtooth',0.3,220);break;
+    case 'siren':seq([740,988,740,988,740,988],0.16,'square',0.18,0.18);break;
     case 'sparkle':seq([1319,1568,2093,1568,2637],0.1,'triangle',0.5,0.08);break;
   }
 };
@@ -164,8 +172,61 @@ man.addEventListener('pointerdown',e=>{
   const r=man.getBoundingClientRect();snowBurst(r.left+r.width/2,r.top+r.height/2);
   sfx('sparkle');
 });
+const PEOPLE=[
+ {n:'Марианна',x:139,y:205,r:0,s:['Марианна уже мысленно в Китае. Не отвлекай!','Марианна, как там Китай? Билеты ещё не взяла?','Не трогай Марианну: она считает дни до поездки в Китай']},
+ {n:'Вика',x:230,y:193,r:0,s:['Вика — дизайнер. Тронешь — съедет отступ!','Вика сейчас проверяет, ровно ли ты стоишь по сетке','Не трогай Вику: у неё макет не сохранён']},
+ {n:'Илья',x:304,y:154,r:0,s:['Илья отвечает на личку группы. Не отвлекай!','Илья печатает… и будет печатать до Нового года','Илья ответил бы тебе, но в личке группы ещё 40 сообщений']},
+ {n:'Женя',x:421,y:140,r:0,s:['Женя — социальная бомбочка. Осторожно, взорвётся тусовкой!','Женя уже со всеми знакома и ещё с твоим двоюродным братом','Не трогай Женю, а то она соберёт вечеринку прямо тут']},
+ {n:'Илья',x:503,y:148,r:0,egg:true,s:['Илья с острой лапшой и сломанной ногой. Не толкай!','Илья бережёт ногу и ест острую лапшу. Святое!','Илья на больничном по ноге, но лапша не ждёт']},
+ {n:'Маша',x:581,y:160,r:0,s:['Маша живёт у Голицына. Ей ещё ехать, не задерживай!','Маша мысленно уже в электричке до Голицына','Не трогай Машу: до Голицына ещё далеко']},
+ {n:'Нина',x:673,y:156,r:0,s:['Нина занята: наука, Стипком и ещё сто дел','Нина — кандидат наук. Ей некогда, не трогай!','Нина делает Стипком. Не отвлекай, там дедлайн']},
+ {n:'Маша',x:775,y:200,r:0,s:['Маша вайбкодит это приложение. Тронешь — будет баг!','Эту будку собрала Маша. Уважение!','Маша вайбкодит, а ты её трогаешь. Не надо!']},
+ {n:'Тимур',x:887,y:185,r:0,s:['Тимур в армии, но в душе он с нами','Тимур на службе. Передай ему привет и Новый год!','Тимур в армии, а чек получат без него']},
+ {n:'Катя',x:1001,y:159,r:0,s:['Катя любит тиктоки. Не попади в её кадр!','Катя уже придумала тренд про этот чек','Катя листает тиктоки. Не мешай!']},
+ {n:'Алиса',x:1087,y:137,r:0,s:['Алиса следит за тг. Всё видит, всё читает!','Алиса читает тг, а ты её трогаешь','Алиса уже пишет в тг пост про тебя']},
+ {n:'Варя',x:555,y:288,r:1,s:['Варя — взрослая и мудрая. С ней лучше не шутить','Варя знает, где что лежит. Слушайся Варю!','Не трогай Варю: она тут главная по взрослым делам']},
+ {n:'Наташа',x:922,y:296,r:1,s:['Наташа фоткает. Не мешай ей!','Наташа в кадре и за кадром одновременно','Тронешь Наташу — размоется фокус']},
+ {n:'Маша',x:1052,y:288,r:1,s:['Маша любит фигурное катание. Осторожно, тройной аксель!','Маша уже крутит тулуп. Отойди!','Маша скользит, а ты её трогаешь']},
+ {n:'Матвей',x:1205,y:298,r:1,s:['Матвей пьёт шампанское по утрам. Новый год у него каждый день','Матвей, а шампанское уже открыто?','Не трогай Матвея: он празднует с утра']},
+ {n:'Оля',x:257,y:385,r:2,s:['Оля ищет новый цвет волос. Не мешай — красится!','Оля уже выбрала: в 2027 будет зелёная!','Оля подбирает цвет волос и цвет настроения']},
+ {n:'Лера',x:421,y:369,r:2,s:['Лера снимает видео. Тихо, дубль!','Лера уже включила камеру. Улыбнись!','Не трогай Леру: пошёл дубль 17']},
+ {n:'Федя',x:539,y:386,r:2,s:['Федя готовит лазанью. Пахнет Новым годом!','Федя собирает лазанью по слоям. Не мешай','Тронешь Федю — подгорит лазанья']},
+ {n:'Ваня',x:619,y:373,r:2,s:['Ваня из Черноголовки, кандидат наук. Он глубоко мыслит','Ваня едет из Черноголовки. Уважай его электричку','Ваня — кандидат наук. Не отвлекай от диссертации']},
+ {n:'Дарина',x:749,y:419,r:2,s:['Дарина хочет на концерт Хаски. Даже на чеке!','Дарина уже слушает Хаски в голове','Дарина копит на билеты на Хаски']}
+];
+function personAt(px,py){
+  for(const row of [2,1,0]){
+    let best=null,bd=1e9;
+    for(const p of PEOPLE){
+      if(p.r!==row)continue;
+      const dx=Math.abs(px-p.x),top=p.y-60,bot=p.y+(row===2?200:row===1?160:150);
+      if(dx<=62&&py>=top&&py<=bot&&dx<bd){bd=dx;best=p;}
+    }
+    if(best)return best;
+  }
+  let best=null,bd=1e9;
+  for(const p of PEOPLE){const d=Math.hypot(px-p.x,py-p.y);if(d<bd){bd=d;best=p;}}
+  return bd<170?best:null;
+}
+let ride=null,cop=null;
+function startScooter(){
+  if(ride)return;
+  act=null;pause=0;ride={t:0,d:2.4,dir:mdir};
+  cop=document.createElement('img');cop.className='sprite cop';cop.src=COP1;cop.style.width=(14*3)+'px';cop.style.height=(8*3)+'px';fl.appendChild(cop);
+  manSay('Ррр! Еду на согласование!',2.4,0);sfx('scooter');setTimeout(()=>sfx('siren'),600);
+}
 const heroEl=$('hero');
-if(heroEl)heroEl.addEventListener('pointerdown',()=>{manSay(pick(TOUCH),2.2,0.5);sfx('tick');});
+let eggTaps=0,eggT=null;
+if(heroEl)heroEl.addEventListener('pointerdown',e=>{
+  const rc=heroEl.getBoundingClientRect();
+  const px=(e.clientX-rc.left)/rc.width*1344,py=(e.clientY-rc.top)/rc.height*756;
+  const p=personAt(px,py);
+  if(p&&p.egg){
+    eggTaps++;clearTimeout(eggT);eggT=setTimeout(()=>{eggTaps=0;},1500);
+    if(eggTaps>=3){eggTaps=0;startScooter();return;}
+  }else{eggTaps=0;}
+  manSay(p?pick(p.s):pick(TOUCH),2.8,0.6);sfx('tick');
+});
 let lastGreet='';
 window.resetGreet=()=>{lastGreet='';};
 const nameEl=$('name');
@@ -208,8 +269,20 @@ function frame(now){
     f.el.style.transform='translate3d('+(x|0)+'px,'+(f.y|0)+'px,0)';
   }
   mt+=dt;
-  if(!act&&pause<=0&&bubT<=0){actCool-=dt;if(actCool<=0)startAct();}
+  if(!ride&&!act&&pause<=0&&bubT<=0){actCool-=dt;if(actCool<=0)startAct();}
   jy=0;dx=0;flip=1;let spr=MAN;
+  if(ride){
+    ride.t+=dt;pause=0;
+    mx+=ride.dir*190*dt;
+    if(mx>innerWidth-60){ride.dir=-1;}else if(mx<4){ride.dir=1;}
+    mdir=ride.dir;spr=MAN_SC;
+    if(cop){
+      const cx=ride.dir===1?mx-56:mx+58;
+      cop.style.transform='translate3d('+(cx|0)+'px,0,0) scaleX('+ride.dir+')';
+      const fr=(Math.floor(ride.t/0.12)%2)?COP2:COP1;if(cop.dataset.f!==fr){cop.dataset.f=fr;cop.src=fr;}
+    }
+    if(ride.t>=ride.d){if(cop){cop.remove();cop=null;}ride=null;actCool=rnd(7,14);}
+  }
   if(act){
     act.t+=dt;const p=Math.min(1,act.t/act.d);
     switch(act.n){
@@ -227,9 +300,9 @@ function frame(now){
     if(act.t>=act.d){act=null;actCool=rnd(7,14);}
   }
   if(spr!==curSprite){curSprite=spr;man.src=spr;}
-  if(pause>0)pause-=dt;else mx+=mdir*24*dt;
+  if(!ride){if(pause>0)pause-=dt;else mx+=mdir*24*dt;}
   if(mx>innerWidth-48){mdir=-1;}else if(mx<4){mdir=1;}
-  const bob=pause>0?0:(Math.floor(mt*5)%2)*3;
+  const bob=(pause>0||ride)?0:(Math.floor(mt*5)%2)*3;
   man.style.transform='translate3d('+((mx+dx)|0)+'px,'+(-(bob+jy)|0)+'px,0) scaleX('+(mdir*flip)+')';
   if(bubT>0){bubT-=dt;
     const bx=Math.min(innerWidth-95,Math.max(95,mx+22));
@@ -240,24 +313,31 @@ function frame(now){
 requestAnimationFrame(frame);
 
 // ================= Гирлянда, рамка, затвор =================
-const GAR_MODES=[['chase','БЕГ'],['blink','МИГ'],['twinkle','ИСКРЫ'],['off','ВЫКЛ']];
+const GAR_MODES=[['chase','КОМЕТА'],['rg','ДВА ЦВЕТА'],['rainbow','РАДУГА'],['twinkle','ИСКРЫ'],['fill','ЗАПОЛНЕНИЕ'],['pulse','ДЫХАНИЕ'],['off','ВЫКЛ']];
 let garMode=localStorage.getItem('gar')||'chase',garBoost=null,garT=0;
 if(!GAR_MODES.some(m=>m[0]===garMode))garMode='chase';
-const GCOL=['#ff4a3d','#ffe074','#4ad66d','#4aa8ff'],GDIM=['#4a1a18','#4a4120','#1c4a28','#1a3250'];
+const GCOL=['#ff4a3d','#ffe074','#4ad66d','#4aa8ff'],OFFC='#2a3350';
+const RB=['#ff4a3d','#ff9a3d','#ffe074','#4ad66d','#4aa8ff','#b36bff'];
+const TAIL=['#ffe074','#ffb43d','#ff7a3d','#c8312b','#7e1c18'];
 const garlands=[];
 function makeGarland(host){
   if(!host)return;
   const cv=document.createElement('canvas');cv.className='garland';host.appendChild(cv);
   garlands.push({cv,host});
 }
-function litBulb(i){
-  if(garBoost==='count')return true;
-  if(garBoost==='spin')return (i+garT*2)%3===0;
+// состояние лампочки i из N: {on, col}
+function bulb(i,N){
+  const t=garT;
+  if(garBoost==='count')return {on:true,col:(t%2)?'#fff2a8':'#ff4a3d'};
+  if(garBoost==='spin')return ((i+t*2)%3===0)?{on:true,col:RB[(i+t)%6]}:{on:false,col:OFFC};
   switch(garMode){
-    case 'chase':return (i+garT)%4<2;
-    case 'blink':return (i+(garT>>1))%2===0;
-    case 'twinkle':return ((((i+1)*73856093)^((garT>>1)*19349663))>>>0)%2===0;
-    default:return false;
+    case 'chase':{const d=(t%N-i+N)%N;if(d===0)return {on:true,col:'#ffffff'};if(d<=TAIL.length)return {on:true,col:TAIL[d-1]};return {on:false,col:OFFC};}
+    case 'rg':return {on:true,col:(((i+(t>>2))%2)===0)?'#ff4a3d':'#4ad66d'};
+    case 'rainbow':return {on:true,col:RB[(i+t)%6]};
+    case 'twinkle':{const h=(((i+1)*73856093)^((t+i*3)*19349663))>>>0;return (h%6===0)?{on:true,col:(h&8)?'#ffffff':'#ffe074'}:{on:false,col:OFFC};}
+    case 'fill':{const k=Math.floor(t/2)%(N+6);if(k>N)return {on:(t%2===0),col:GCOL[i%4]};return i<k?{on:true,col:GCOL[i%4]}:{on:false,col:OFFC};}
+    case 'pulse':return {on:(t%8)<4,col:GCOL[Math.floor(t/8)%4]};
+    default:return {on:false,col:OFFC};
   }
 }
 function drawGarland(g){
@@ -267,13 +347,12 @@ function drawGarland(g){
   const seg=28,step=7,wy=p=>1+Math.round(1.5*(1-Math.cos(2*Math.PI*p/seg)));
   x.fillStyle='#1e4d36';
   for(let p=0;p<gw;p++)x.fillRect(p,wy(p),1,1);
+  const N=Math.max(1,Math.ceil((gw-5)/step));
   for(let i=0,p=3;p<gw-2;i++,p+=step){
-    const y0=wy(p);
+    const y0=wy(p),b=bulb(i,N);
     x.fillStyle='#0d1330';x.fillRect(p,y0+1,2,1);
-    const on=litBulb(i),ci=(i+(garBoost==='spin'?garT:0))%4;
-    x.fillStyle=garBoost==='count'?((garT%2)?'#fff2a8':'#ff4a3d'):(on?GCOL[ci]:GDIM[ci]);
-    x.fillRect(p,y0+2,2,3);
-    if(on&&garBoost!=='count'){x.fillStyle='#ffffff';x.fillRect(p,y0+2,1,1);}
+    x.fillStyle=b.col;x.fillRect(p,y0+2,2,3);
+    if(b.on){x.fillStyle='#ffffff';x.fillRect(p,y0+2,1,1);}
   }
 }
 makeGarland($('heroBox'));makeGarland($('camBox'));
@@ -322,10 +401,13 @@ if($('btnKiosk'))$('btnKiosk').addEventListener('click',()=>{
   kiosk=true;localStorage.setItem('kiosk','1');applyKiosk();window.scrollTo(0,0);manSay('Режим будки включён!',2.6,1);sfx('fanfare');
 });
 {
-  const lg=$('h1logo');let tm=null;
+  const lg=$('h1logo');let taps=0,tapT=null;
   if(lg){
-    lg.addEventListener('pointerdown',()=>{if(!kiosk)return;clearTimeout(tm);tm=setTimeout(()=>{kiosk=false;localStorage.setItem('kiosk','0');applyKiosk();manSay('Режим будки выключен',2.4,1);sfx('fanfare');},3000);});
-    ['pointerup','pointerleave','pointercancel'].forEach(ev=>lg.addEventListener(ev,()=>clearTimeout(tm)));
+    lg.addEventListener('pointerdown',()=>{
+      if(!kiosk)return;
+      taps++;clearTimeout(tapT);tapT=setTimeout(()=>{taps=0;},1200);
+      if(taps>=3){taps=0;clearTimeout(tapT);kiosk=false;localStorage.setItem('kiosk','0');applyKiosk();manSay('Режим будки выключен',2.4,1);sfx('fanfare');}
+    });
     lg.addEventListener('contextmenu',e=>e.preventDefault());
   }
 }
