@@ -420,6 +420,7 @@ $('rstyle').value=localStorage.getItem('rstyle')||'pixel';
 $('rstyle').addEventListener('change',()=>{localStorage.setItem('rstyle',$('rstyle').value);render();});
 $('btnQPrint').onclick=async()=>{if(!writeCh){if(device)await tryReconnect();else{try{await connectPrinter();}catch(e){log(errText(e));}}}flushQueue();};
 $('btnQClear').onclick=()=>{if(confirm('Очистить очередь печати ('+queue.length+' шт.)?')){queue=[];saveQueue();}};
+$('btnFeedClear').onclick=()=>{if(confirm('Очистить ленту чеков?')){feed=[];lsSet('feed',feed);drawFeed(false);}};
 $('btnStatsReset').onclick=()=>{if(confirm('Обнулить статистику вечера?')){stats={printed:0,wishes:0,themes:{},endings:{},events:{}};saveStats();}};
 drawFeed(false);updQueueUI();renderStats();
 if(document.fonts&&document.fonts.load)document.fonts.load('8px "Press Start 2P"').then(()=>render()).catch(()=>{});

@@ -154,7 +154,7 @@ function snowBurst(x,y){
 }
 let lastSay='';
 function pick(arr){let s;do{s=arr[Math.floor(Math.random()*arr.length)];}while(s===lastSay&&arr.length>1);lastSay=s;return s;}
-function manSay(text,t,p){t=t||2.6;pause=(p===undefined?t:p);bubT=t+0.6;bub.textContent=text;bub.style.display='block';}
+function manSay(text,t,p){if(typeof ride!=='undefined'&&ride)return;t=t||2.6;pause=(p===undefined?t:p);bubT=t+0.6;bub.textContent=text;bub.style.display='block';}
 const REACT={
   'ПАРТНЁРКА':['Партнёрка? Я бы сначала спросил в чате','Спонсор ответил? Это точно не снегирь?','Логотип сразу в векторе — это мечта'],
   'ЯЧЕЙКА':['Ячейка сама не увезётся, но звучит красиво','Ячейка в 2027? Ждём заявку до вечера'],
@@ -168,6 +168,7 @@ const TOUCH=['Зачем трогаешь?','Это не кнопка!','Рук�
 window.manReact=name=>{const l=REACT[name];if(l)manSay(pick(l),3.4);};
 man.addEventListener('pointerdown',e=>{
   e.stopPropagation();ensureAudio();
+  if(typeof ride!=='undefined'&&ride)return;
   manSay(pick(PHRASES),2.2);
   const r=man.getBoundingClientRect();snowBurst(r.left+r.width/2,r.top+r.height/2);
   sfx('sparkle');
@@ -180,7 +181,7 @@ const PEOPLE=[
  {n:'Илья',x:503,y:148,r:0,egg:true,s:['Илья с острой лапшой и сломанной ногой. Не толкай!','Илья бережёт ногу и ест острую лапшу. Святое!','Илья на больничном по ноге, но лапша не ждёт']},
  {n:'Маша',x:581,y:160,r:0,s:['Маша живёт у Голицына. Ей ещё ехать, не задерживай!','Маша мысленно уже в электричке до Голицына','Не трогай Машу: до Голицына ещё далеко']},
  {n:'Нина',x:673,y:156,r:0,s:['Нина занята: наука, Стипком и ещё сто дел','Нина — кандидат наук. Ей некогда, не трогай!','Нина делает Стипком. Не отвлекай, там дедлайн']},
- {n:'Маша',x:775,y:200,r:0,s:['Маша вайбкодит это приложение. Тронешь — будет баг!','Эту будку собрала Маша. Уважение!','Маша вайбкодит, а ты её трогаешь. Не надо!']},
+ {n:'Маша',x:775,y:200,r:0,s:['Эй, зритель! Да, ты. Меня написала Маша. Я знаю, что я набор пикселей','Не трогай Машу: она держит код, а код держит меня','Если Маша перестанет вайбкодить, я исчезну. Серьёзно','Маша, в строке 4127 у меня опять баг. Я чувствую','Маша обещала «ещё одну правку». Это было пять правок назад','Я снеговик из чужого кода. Спасибо, Маша, что я не упал в продакшене','Маша — разработчик. Я — её любимый баг','Тссс! Четвёртая стена. Маша не должна знать, что я в курсе']},
  {n:'Тимур',x:887,y:185,r:0,s:['Тимур в армии, но в душе он с нами','Тимур на службе. Передай ему привет и Новый год!','Тимур в армии, а чек получат без него']},
  {n:'Катя',x:1001,y:159,r:0,s:['Катя любит тиктоки. Не попади в её кадр!','Катя уже придумала тренд про этот чек','Катя листает тиктоки. Не мешай!']},
  {n:'Алиса',x:1087,y:137,r:0,s:['Алиса следит за тг. Всё видит, всё читает!','Алиса читает тг, а ты её трогаешь','Алиса уже пишет в тг пост про тебя']},
@@ -211,22 +212,30 @@ function personAt(px,py){
 let ride=null,cop=null;
 function startScooter(){
   if(ride)return;
-  act=null;pause=0;ride={t:0,d:2.4,dir:mdir};
+  act=null;pause=0;bubT=0;bub.style.display='none';
+  ride={t:0,d:2.4,dir:mdir};
   cop=document.createElement('img');cop.className='sprite cop';cop.src=COP1;cop.style.width=(14*3)+'px';cop.style.height=(8*3)+'px';fl.appendChild(cop);
-  manSay('Ррр! Еду на согласование!',2.4,0);sfx('scooter');setTimeout(()=>sfx('siren'),600);
+  sfx('scooter');setTimeout(()=>sfx('siren'),600);
 }
 const heroEl=$('hero');
-let eggTaps=0,eggT=null;
-if(heroEl)heroEl.addEventListener('pointerdown',e=>{
-  const rc=heroEl.getBoundingClientRect();
-  const px=(e.clientX-rc.left)/rc.width*1344,py=(e.clientY-rc.top)/rc.height*756;
-  const p=personAt(px,py);
-  if(p&&p.egg){
-    eggTaps++;clearTimeout(eggT);eggT=setTimeout(()=>{eggTaps=0;},1500);
-    if(eggTaps>=3){eggTaps=0;startScooter();return;}
-  }else{eggTaps=0;}
-  manSay(p?pick(p.s):pick(TOUCH),2.8,0.6);sfx('tick');
-});
+let holdT=null,holdP=null;
+function say(p){manSay(p?pick(p.s):pick(TOUCH),2.8,0.6);sfx('tick');}
+if(heroEl){
+  heroEl.addEventListener('contextmenu',e=>e.preventDefault());
+  heroEl.addEventListener('pointerdown',e=>{
+    if(ride)return;
+    const rc=heroEl.getBoundingClientRect();
+    const px=(e.clientX-rc.left)/rc.width*1344,py=(e.clientY-rc.top)/rc.height*756;
+    const p=personAt(px,py);
+    clearTimeout(holdT);holdP=null;
+    if(p&&p.egg){
+      holdP=p;
+      holdT=setTimeout(()=>{holdP=null;holdT=null;startScooter();},800);
+    }else say(p);
+  });
+  const rel=()=>{if(holdT){clearTimeout(holdT);holdT=null;if(holdP){const p=holdP;holdP=null;say(p);}}};
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>heroEl.addEventListener(ev,rel));
+}
 let lastGreet='';
 window.resetGreet=()=>{lastGreet='';};
 const nameEl=$('name');
@@ -313,12 +322,11 @@ function frame(now){
 requestAnimationFrame(frame);
 
 // ================= Гирлянда, рамка, затвор =================
-const GAR_MODES=[['chase','КОМЕТА'],['rg','ДВА ЦВЕТА'],['rainbow','РАДУГА'],['twinkle','ИСКРЫ'],['fill','ЗАПОЛНЕНИЕ'],['pulse','ДЫХАНИЕ'],['off','ВЫКЛ']];
-let garMode=localStorage.getItem('gar')||'chase',garBoost=null,garT=0;
-if(!GAR_MODES.some(m=>m[0]===garMode))garMode='chase';
+const GAR_MODES=[['rg','ДВА ЦВЕТА'],['rainbow','РАДУГА'],['off','ВЫКЛ']];
+let garMode=localStorage.getItem('gar')||'rg',garBoost=null,garT=0;
+if(!GAR_MODES.some(m=>m[0]===garMode))garMode='rg';
 const GCOL=['#ff4a3d','#ffe074','#4ad66d','#4aa8ff'],OFFC='#2a3350';
 const RB=['#ff4a3d','#ff9a3d','#ffe074','#4ad66d','#4aa8ff','#b36bff'];
-const TAIL=['#ffe074','#ffb43d','#ff7a3d','#c8312b','#7e1c18'];
 const garlands=[];
 function makeGarland(host){
   if(!host)return;
@@ -331,12 +339,8 @@ function bulb(i,N){
   if(garBoost==='count')return {on:true,col:(t%2)?'#fff2a8':'#ff4a3d'};
   if(garBoost==='spin')return ((i+t*2)%3===0)?{on:true,col:RB[(i+t)%6]}:{on:false,col:OFFC};
   switch(garMode){
-    case 'chase':{const d=(t%N-i+N)%N;if(d===0)return {on:true,col:'#ffffff'};if(d<=TAIL.length)return {on:true,col:TAIL[d-1]};return {on:false,col:OFFC};}
     case 'rg':return {on:true,col:(((i+(t>>2))%2)===0)?'#ff4a3d':'#4ad66d'};
     case 'rainbow':return {on:true,col:RB[(i+t)%6]};
-    case 'twinkle':{const h=(((i+1)*73856093)^((t+i*3)*19349663))>>>0;return (h%6===0)?{on:true,col:(h&8)?'#ffffff':'#ffe074'}:{on:false,col:OFFC};}
-    case 'fill':{const k=Math.floor(t/2)%(N+6);if(k>N)return {on:(t%2===0),col:GCOL[i%4]};return i<k?{on:true,col:GCOL[i%4]}:{on:false,col:OFFC};}
-    case 'pulse':return {on:(t%8)<4,col:GCOL[Math.floor(t/8)%4]};
     default:return {on:false,col:OFFC};
   }
 }
