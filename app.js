@@ -166,8 +166,16 @@ function afterPhoto(src){
 async function countdown(){const s=+$('timer').value||0;for(let i=s;i>0;i--){$('count').textContent=i;window.sfx&&sfx('tick');await sleep(1000);}$('count').textContent='';}
 function snap(){const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;
   const x=c.getContext('2d');if(facing==='user'){x.translate(c.width,0);x.scale(-1,1);}x.drawImage(video,0,0);return c;}
+function askName(){
+  const n=$('name');n.classList.remove('need');void n.offsetWidth;n.classList.add('need');
+  n.placeholder='СНАЧАЛА ВВЕДИ ИМЯ!';n.focus();
+  window.manSay&&manSay('Сначала введи имя!',2.2,0.8);window.sfx&&sfx('tick');
+  setTimeout(()=>{n.classList.remove('need');n.placeholder='ВВЕДИ ИМЯ';},1800);
+}
 async function shoot(){
-  if(busy)return;busy=true;
+  if(busy)return;
+  if(!$('name').value.trim()){askName();return;}
+  busy=true;
   try{await countdown();window.sfx&&sfx('shutter');lastPhoto=snap();busy=false;afterPhoto(lastPhoto.toDataURL('image/jpeg',0.9));}
   catch(e){busy=false;log('ОШИБКА '+errText(e));alert('Ошибка: '+errText(e));}
 }

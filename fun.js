@@ -99,7 +99,7 @@ function snowBurst(x,y){
 }
 let lastSay='';
 function pick(arr){let s;do{s=arr[Math.floor(Math.random()*arr.length)];}while(s===lastSay&&arr.length>1);lastSay=s;return s;}
-function manSay(text,t){t=t||2.6;pause=t;bubT=t+0.6;bub.textContent=text;bub.style.display='block';}
+function manSay(text,t,p){t=t||2.6;pause=(p===undefined?t:p);bubT=t+0.6;bub.textContent=text;bub.style.display='block';}
 const REACT={
   'ПАРТНЁРКА':['Партнёрка? Я бы сначала спросил в чате','Спонсор ответил? Это точно не снегирь?','Логотип сразу в векторе — это мечта'],
   'ЯЧЕЙКА':['Ячейка сама не увезётся, но звучит красиво','Ячейка в 2027? Ждём заявку до вечера'],
@@ -108,6 +108,7 @@ const REACT={
   'ВОЛОНТЁРЫ':['Волонтёры пришли вовремя? Это магия','Волонтёров хватит. Даже мне роль найдётся'],
   'ДИЗАЙН':['Утверждено с первого раза? Беру в рамку','Макет без правок — это легенда']
 };
+window.manSay=manSay;
 const TOUCH=['Зачем трогаешь?','Это не кнопка!','Руки прочь от команды!','Они и так заняты — у них дедлайн','Я всё вижу','Хватит тыкать, они стесняются','Не мешай им позировать'];
 window.manReact=name=>{const l=REACT[name];if(l)manSay(pick(l),3.4);};
 man.addEventListener('pointerdown',e=>{
@@ -117,7 +118,7 @@ man.addEventListener('pointerdown',e=>{
   sfx('sparkle');
 });
 const heroEl=$('hero');
-if(heroEl)heroEl.addEventListener('pointerdown',()=>{manSay(pick(TOUCH),2.6);sfx('tick');});
+if(heroEl)heroEl.addEventListener('pointerdown',()=>{manSay(pick(TOUCH),2.2,0.5);sfx('tick');});
 let mx=rnd(20,innerWidth-80),mdir=1,mt=0;
 let last=performance.now();
 function frame(now){
