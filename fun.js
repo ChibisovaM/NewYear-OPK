@@ -19,9 +19,17 @@ function mkSprite(url,rows,scale,cls,parent){
 }
 
 // ================= Звук =================
-let A=null,musicGain=null,sfxGain=null,sndOn=localStorage.getItem('snd')!=='0',nextAt=0,noiseBuf=null;
+let A=null,musicGain=null,sfxGain=null,bus=null,sndOn=localStorage.getItem('snd')!=='0',nextAt=0,noiseBuf=null;
+let songIdx=+localStorage.getItem('song')||0,audioTimer=null;
 function updSndBtn(){const b=$('btnSnd');if(b)b.textContent=sndOn?'ЗВУК: ВКЛ':'ЗВУК: ВЫКЛ';}
+function newBus(){
+  if(!A)return;
+  if(bus){const old=bus;try{old.gain.setTargetAtTime(0,A.currentTime,0.03);}catch(_){}setTimeout(()=>{try{old.disconnect();}catch(_){}},600);}
+  bus=A.createGain();bus.connect(musicGain);
+}
+function resumeA(){if(A&&A.state!=='running'){const p=A.resume();if(p&&p.catch)p.catch(()=>{});}}
 function ensureAudio(){
+  if(A&&A.state==='closed'){A=null;clearInterval(audioTimer);}
   if(!A){
     const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
     A=new AC();musicGain=A.createGain();sfxGain=A.createGain();
@@ -29,17 +37,36 @@ function ensureAudio(){
     musicGain.gain.value=sndOn?0.07:0;sfxGain.gain.value=sndOn?0.5:0;
     noiseBuf=A.createBuffer(1,A.sampleRate*0.5,A.sampleRate);
     const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-    nextAt=A.currentTime+0.15;setInterval(musicTick,1000);musicTick();
+    newBus();
+    A.onstatechange=()=>{if(A&&A.state!=='running')setTimeout(resumeA,300);};
+    nextAt=A.currentTime+0.15;audioTimer=setInterval(()=>{resumeA();musicTick();},1000);musicTick();
   }
-  if(A.state!=='running')A.resume();
+  resumeA();
 }
+window.audioKick=ensureAudio;
 function applyGain(){if(!A)return;musicGain.gain.value=sndOn?0.07:0;sfxGain.gain.value=sndOn?0.5:0;}
-const NF={C:261.63,D:293.66,E:329.63,F:349.23,G:392};
-const BEAT=0.38;
-const BARS=(()=>{const a=[['E',1],['E',1],['E',2]],b=[['E',1],['G',1],['C',1.5],['D',.5]],c=[['E',4]];
-  const f1=[['F',1],['F',1],['F',1.5],['F',.5]],f2=[['F',1],['E',1],['E',1],['E',.5],['E',.5]];
-  return [a,a,b,c,f1,f2,[['E',1],['D',1],['D',1],['E',1]],[['D',2],['G',2]],a,a,b,c,f1,f2,[['G',1],['G',1],['F',1],['D',1]],[['C',4]]];})();
-const BASS=['C','C','C','C','F','C','C','G','C','C','C','C','F','C','G','C'];
+const SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function nf(n){const m=/^([A-G])(#?)(\d)$/.exec(n);if(!m)return 0;return 440*Math.pow(2,(SEMI[m[1]]+(m[2]?1:0)+(+m[3]+1)*12-69)/12);}
+const JB={a:'E5:1 E5:1 E5:2',b:'E5:1 G5:1 C5:1.5 D5:.5',c:'E5:4',f1:'F5:1 F5:1 F5:1.5 F5:.5',f2:'F5:1 E5:1 E5:1 E5:.5 E5:.5'};
+const SONGS=[
+ {name:'Jingle Bells',beat:0.38,bb:[0,2],bl:1.6,
+  bars:[JB.a,JB.a,JB.b,JB.c,JB.f1,JB.f2,'E5:1 D5:1 D5:1 E5:1','D5:2 G5:2',JB.a,JB.a,JB.b,JB.c,JB.f1,JB.f2,'G5:1 G5:1 F5:1 D5:1','C5:4'],
+  bass:['C3','C3','C3','C3','F3','C3','C3','G3','C3','C3','C3','C3','F3','C3','G3','C3']},
+ {name:'We Wish You a Merry Christmas',beat:0.42,bb:[0],bl:2.2,
+  bars:['G4:1','C5:1 C5:.5 D5:.5 C5:.5 B4:.5','A4:1 A4:1 A4:1','D5:1 D5:.5 E5:.5 D5:.5 C5:.5','B4:1 G4:1 G4:1','E5:1 E5:.5 F5:.5 E5:.5 D5:.5','C5:1 A4:1 G4:.5 G4:.5','A4:1 D5:1 B4:1','C5:3'],
+  bass:['','C3','F3','G3','G3','C3','C3','G3','C3']},
+ {name:'Ода радости',beat:0.36,bb:[0,2],bl:1.6,
+  bars:['E5:1 E5:1 F5:1 G5:1','G5:1 F5:1 E5:1 D5:1','C5:1 C5:1 D5:1 E5:1','E5:1.5 D5:.5 D5:2','E5:1 E5:1 F5:1 G5:1','G5:1 F5:1 E5:1 D5:1','C5:1 C5:1 D5:1 E5:1','D5:1.5 C5:.5 C5:2'],
+  bass:['C3','G3','C3','G3','C3','G3','C3','C3']},
+ {name:'Коробейники (тетрис-стайл)',beat:0.3,bb:[0,1,2,3],bl:0.8,
+  bars:['E5:1 B4:.5 C5:.5 D5:1 C5:.5 B4:.5','A4:1 A4:.5 C5:.5 E5:1 D5:.5 C5:.5','B4:1.5 C5:.5 D5:1 E5:1','C5:1 A4:1 A4:2','D5:1.5 F5:.5 A5:1 G5:.5 F5:.5','E5:1.5 C5:.5 E5:1 D5:.5 C5:.5','B4:1 B4:.5 C5:.5 D5:1 E5:1','C5:1 A4:1 A4:2'],
+  bass:['A2','A2','E3','A2','D3','C3','E3','A2']},
+ {name:'Тихая ночь (спокойная)',beat:0.6,bb:[0],bl:2.6,
+  bars:['G4:1.5 A4:.5 G4:1','E4:3','G4:1.5 A4:.5 G4:1','E4:3','D5:2 D5:1','B4:3','C5:2 C5:1','G4:3','A4:2 A4:1','C5:1.5 B4:.5 A4:1','G4:1.5 A4:.5 G4:1','E4:3','A4:2 A4:1','C5:1.5 B4:.5 A4:1','G4:1.5 A4:.5 G4:1','E4:3','D5:2 D5:1','F5:1.5 D5:.5 B4:1','C5:3','E5:3','C5:1 G4:1 E4:1','G4:1.5 F4:.5 D4:1','C4:3'],
+  bass:['C3','C3','C3','C3','G3','G3','C3','C3','F3','F3','C3','C3','F3','F3','C3','C3','G3','G3','C3','C3','C3','G3','C3']}
+];
+if(songIdx<0||songIdx>=SONGS.length)songIdx=0;
+const parseBar=s=>s.split(' ').map(t=>{const p=t.split(':');return [p[0],+p[1]];});
 function tone(dest,t,f,d,type,v,f2){
   const o=A.createOscillator(),g=A.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
   if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
@@ -47,16 +74,22 @@ function tone(dest,t,f,d,type,v,f2){
   o.connect(g);g.connect(dest);o.start(t);o.stop(t+d+0.03);
 }
 function scheduleLoop(t0){
-  let t=t0;
-  BARS.forEach((bar,bi)=>{
+  const S=SONGS[songIdx],B=S.beat;let t=t0;
+  S.bars.forEach((bar,bi)=>{
     const bs=t;
-    bar.forEach(([n,b])=>{tone(musicGain,t,NF[n]*2,b*BEAT*0.92,'square',0.5);t+=b*BEAT;});
-    const bf=NF[BASS[bi]]/2;
-    tone(musicGain,bs,bf,BEAT*1.6,'triangle',0.9);tone(musicGain,bs+2*BEAT,bf,BEAT*1.6,'triangle',0.9);
+    parseBar(bar).forEach(([n,b])=>{tone(bus,t,nf(n),b*B*0.92,'square',0.5);t+=b*B;});
+    const root=S.bass[bi];
+    if(root)S.bb.forEach(o=>tone(bus,bs+o*B,nf(root),B*S.bl,'triangle',0.9));
   });
-  return t+BEAT;
+  return t+B;
 }
-function musicTick(){if(!A)return;if(A.currentTime>nextAt-3){const s=Math.max(nextAt,A.currentTime+0.1);nextAt=scheduleLoop(s);}}
+function musicTick(){if(!A||A.state!=='running')return;if(A.currentTime>nextAt-3){const s=Math.max(nextAt,A.currentTime+0.1);nextAt=scheduleLoop(s);}}
+window.setSong=i=>{songIdx=i;localStorage.setItem('song',String(i));ensureAudio();if(A){newBus();nextAt=A.currentTime+0.15;musicTick();}};
+{
+  const sel=$('song');
+  if(sel){SONGS.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.name;sel.appendChild(o);});
+    sel.value=songIdx;sel.addEventListener('change',()=>window.setSong(+sel.value));}
+}
 function noise(t,d,v){const s=A.createBufferSource(),g=A.createGain();s.buffer=noiseBuf;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0001,t+d);s.connect(g);g.connect(sfxGain);s.start(t);s.stop(t+d+0.02);}
 window.sfx=function(name){
   if(!A||!sndOn)return;const t=A.currentTime+0.01;
@@ -72,9 +105,14 @@ window.sfx=function(name){
     case 'sparkle':seq([1319,1568,2093,1568,2637],0.1,'triangle',0.5,0.08);break;
   }
 };
-document.addEventListener('pointerdown',ensureAudio,true);
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,ensureAudio,true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ensureAudio();});
+addEventListener('pageshow',ensureAudio);
 updSndBtn();
 $('btnSnd').addEventListener('click',e=>{e.stopPropagation();sndOn=!sndOn;localStorage.setItem('snd',sndOn?'1':'0');ensureAudio();applyGain();updSndBtn();if(sndOn)sfx('sparkle');});
+
+// ================= Логотип ОПК в заголовке =================
+{const lg=$('h1logo');if(lg&&typeof LOGOBMP!=='undefined')lg.src=spriteURL(LOGOBMP,{'#':'#ffe074'});}
 
 // ================= Снег + снеговик =================
 const snowEl=$('snow'),flakes=[];

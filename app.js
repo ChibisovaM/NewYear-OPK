@@ -68,6 +68,7 @@ async function startCam(){
     if(stream)stream.getTracks().forEach(t=>t.stop());
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280}},audio:false});
     stream.getVideoTracks().forEach(t=>{t.onended=()=>{log('камера остановилась, перезапуск');setTimeout(startCam,500);};});
+    window.audioKick&&audioKick();
     video.srcObject=stream;video.classList.toggle('mirror',facing==='user');
     try{await video.play();}catch(_){}
   }catch(e){log('камера: '+errText(e));}
@@ -135,9 +136,10 @@ function render(){
   const dateS=p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2)+' '+p2(d.getHours())+':'+p2(d.getMinutes());
   const TS=3,TW=9*TS,TH=TREEBMP.length*TS;
   let y=8;
-  bmp(TREEBMP,M,y,TS);bmp(TREEBMP,W-M-TW,y,TS);
-  const tfs=fit(title,26,13,W/2,y+2,W-2*M-2*TW-16);
-  y+=Math.max(TH,tfs+4)+4;
+  const LW=LOGOBMP[0].length,LH=LOGOBMP.length;
+  bmp(TREEBMP,M,y,TS);bmp(LOGOBMP,W-M-LW,y,1);
+  const tfs=fit(title,26,13,W/2,y+2,W-2*M-2*Math.max(TW,LW)-16);
+  y+=Math.max(TH,LH,tfs+4)+4;
   mono(org,W/2,y+11,13,'center');y+=16;
   line(y);y+=10;
   rowTxt('ЧЕК №'+String(rcNext()).padStart(4,'0'),dateS,14,y+12);y+=18;
@@ -149,8 +151,7 @@ function render(){
     ctx.drawImage(dither(c,pw,ph,+$('contrast').value,+$('bright').value),M,y);
   }else{ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeRect(M+1,y+1,pw-2,ph-2);ctx.font='bold 22px '+SANS;bold('ТВОЁ ФОТО',W/2,y+ph/2+8);}
   y+=ph+8;
-  line(y);y+=6;
-  rowTxt('1 ПОЖЕЛАНИЕ НА 2027','0.00',14,y+12);y+=20;
+  line(y);y+=10;
   if(text){
     let fs=24,lines=[];
     for(;fs>=15;fs--){ctx.font='bold '+fs+'px '+SANS;lines=wrap(ctx,text,W-2*M);if(lines.length*(fs+8)<=300)break;}
@@ -161,11 +162,10 @@ function render(){
     for(const l of wrap(ctx,'Здесь появится пожелание от студкомиссии',W-2*M)){bold(l,W/2,y+19);y+=27;}
   }
   y+=2;line(y);y+=8;
-  const LH=LOGOBMP.length;
-  bmp(LOGOBMP,M,y,1);bmp(TREEBMP,W-M-TW,y,TS);
+  bmp(TREEBMP,M,y,TS);bmp(TREEBMP,W-M-TW,y,TS);
   mono('ИТОГО: 1 ПОЖЕЛАНИЕ',W/2,y+13,13,'center');
   mono('СПАСИБО! ПРИХОДИТЕ ЕЩЁ!',W/2,y+29,13,'center');
-  y+=Math.max(LH,TH)+4;
+  y+=TH+4;
   const H=Math.min(1600,y+2),img=ctx.getImageData(0,0,W,H);cv.height=H;ctx.putImageData(img,0,0);
   const id=ctx.getImageData(0,0,W,H),dd=id.data;
   for(let i=0;i<dd.length;i+=4){const v=dd[i]<200?0:255;dd[i]=dd[i+1]=dd[i+2]=v;}
