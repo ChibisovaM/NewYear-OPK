@@ -126,9 +126,9 @@ function render(){
   cv.height=1600;ctx.fillStyle='#fff';ctx.fillRect(0,0,W,1600);ctx.textAlign='center';
   const bold=(t,x,y,col)=>{ctx.fillStyle=col||'#000';ctx.strokeStyle=col||'#000';ctx.lineWidth=1.2;ctx.strokeText(t,x,y);ctx.fillText(t,x,y);};
   const mono=(t,x,y,fs,al)=>{ctx.save();ctx.font='bold '+fs+'px '+MONO;ctx.textAlign=al||'left';ctx.fillStyle='#000';ctx.strokeStyle='#000';ctx.lineWidth=0.6;ctx.strokeText(t,x,y);ctx.fillText(t,x,y);ctx.restore();};
-  const rowTxt=(l,r,fs,y)=>{ctx.save();ctx.font='bold '+fs+'px '+MONO;const cw=ctx.measureText('0').width||fs*0.6,cols=Math.floor((W-2*M)/cw);ctx.restore();
+  const rowTxt=(l,r,fs,y,fill)=>{ctx.save();ctx.font='bold '+fs+'px '+MONO;const cw=ctx.measureText('0').width||fs*0.6,cols=Math.floor((W-2*M)/cw);ctx.restore();
     let n=cols-l.length-r.length;if(n<2){l=l.slice(0,Math.max(1,cols-r.length-2));n=cols-l.length-r.length;}
-    mono(l+'.'.repeat(Math.max(1,n))+r,M,y,fs,'left');};
+    mono(l+(fill||'.').repeat(Math.max(1,n))+r,M,y,fs,'left');};
   const line=y=>{ctx.save();ctx.strokeStyle='#000';ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(M,y);ctx.lineTo(W-M,y);ctx.stroke();ctx.restore();};
   const bmp=(rows,x0,y0,S)=>{ctx.fillStyle='#000';rows.forEach((r,ry)=>{for(let rx=0;rx<r.length;rx++)if(r[rx]==='#')ctx.fillRect(x0+rx*S,y0+ry*S,S,S);});};
   const fit=(t,max,min,x,y,wmax)=>{let fs=max;ctx.font='bold '+fs+'px '+SANS;while(ctx.measureText(t).width>wmax&&fs>min){fs--;ctx.font='bold '+fs+'px '+SANS;}bold(t,x,y+fs);return fs;};
@@ -162,10 +162,9 @@ function render(){
     for(const l of wrap(ctx,'Здесь появится пожелание от студкомиссии',W-2*M)){bold(l,W/2,y+19);y+=27;}
   }
   y+=2;line(y);y+=8;
-  bmp(TREEBMP,M,y,TS);bmp(TREEBMP,W-M-TW,y,TS);
-  mono('ИТОГО: 1 ПОЖЕЛАНИЕ',W/2,y+13,13,'center');
-  mono('СПАСИБО! ПРИХОДИТЕ ЕЩЁ!',W/2,y+29,13,'center');
-  y+=TH+4;
+  rowTxt('ИТОГО:','1 ПОЖЕЛАНИЕ',16,y+14,' ');y+=24;
+  {const T='Спасибо! Ждём вас в 2027 году!';ctx.save();ctx.font='bold 20px '+MONO;const w0=ctx.measureText(T).width||1;ctx.restore();
+   const fs2=Math.min(24,20*(W-2*M)/w0);mono(T,M,y+fs2,fs2,'left');y+=Math.ceil(fs2)+4;}
   const H=Math.min(1600,y+2),img=ctx.getImageData(0,0,W,H);cv.height=H;ctx.putImageData(img,0,0);
   const id=ctx.getImageData(0,0,W,H),dd=id.data;
   for(let i=0;i<dd.length;i+=4){const v=dd[i]<200?0:255;dd[i]=dd[i+1]=dd[i+2]=v;}
@@ -238,7 +237,9 @@ async function runSlots(){
   try{
     if(!writeCh){try{await connectPrinter();}catch(e){log('принтер: '+errText(e));}}
     const th=choice(WISH.themes),ev=choice(th.events);
-    let en;do{en=choice(WISH.endings);}while(en===lastEnding&&WISH.endings.length>1);lastEnding=en;
+    const okEn=WISH.endings.filter(x=>!(WISH.only&&WISH.only[x])||WISH.only[x].includes(ev));
+    const pool=okEn.filter(x=>x!==lastEnding);
+    const en=choice(pool.length?pool:okEn);lastEnding=en;
     showView('slots');resetReels();$('slot').classList.remove('pull');void $('slot').offsetWidth;$('slot').classList.add('pull');
     await Promise.all([
       spinReel($('r1'),WISH.themes.map(t=>t.name),th.name,1500),
