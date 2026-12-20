@@ -165,8 +165,7 @@ function render(){
   }
   y+=2;line(y);y+=8;
   rowTxt('ИТОГО:','1 ПОЖЕЛАНИЕ',16,y+14,' ');y+=24;
-  {const T='Спасибо! Приходите ещё';ctx.save();ctx.font='bold 20px '+MONO;const w0=ctx.measureText(T).width||1;ctx.restore();
-   const fs2=Math.min(28,20*(W-2*M)/w0);mono(T,M,y+fs2,fs2,'left');y+=Math.ceil(fs2)+4;}
+  mono('Спасибо! Приходите ещё',W/2,y+16,16,'center');y+=22;
   const H=Math.min(1600,y+2),img=ctx.getImageData(0,0,W,H);cv.height=H;ctx.putImageData(img,0,0);
   const id=ctx.getImageData(0,0,W,H),dd=id.data;
   for(let i=0;i<dd.length;i+=4){const v=dd[i]<200?0:255;dd[i]=dd[i+1]=dd[i+2]=v;}
