@@ -4,7 +4,7 @@
 <title>Пожелания на НГ • Профком МГУ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2"></head>
+<link rel="stylesheet" href="style.css?v=3"></head>
 <body>
 <div id="snow"></div>
 <div class="app">
@@ -33,19 +33,27 @@
         <video id="video" playsinline muted autoplay></video>
         <img id="still" class="hidden" alt="">
         <div id="count"></div>
-        <div id="reels" class="hidden">
-          <div class="reel"><small>ТЕМА</small><div id="r1" class="win"><span>?</span></div></div>
-          <div class="reel"><small>ЧТО СЛУЧИТСЯ</small><div id="r2" class="win"><span>?</span></div></div>
-          <div class="reel"><small>КАК</small><div id="r3" class="win"><span>?</span></div></div>
+      </div>
+      <div id="slot" class="slot">
+        <div class="slot-top"><div class="bulbs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="slot-title">ПОЖЕЛАНИЯ НА 2027</span><div class="bulbs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="slot-body">
+          <div class="reels">
+            <div class="reel"><small>ТЕМА</small><div id="r1" class="win"><span>?</span></div></div>
+            <div class="reel"><small>ЧТО СЛУЧИТСЯ</small><div id="r2" class="win"><span>?</span></div></div>
+            <div class="reel"><small>КАК</small><div id="r3" class="win"><span>?</span></div></div>
+          </div>
+          <div class="lever"><div class="stick"></div><div class="ball"></div></div>
         </div>
       </div>
-      <div class="namerow"><input id="name" class="px" placeholder="ИМЯ ГОСТЯ (ДЛЯ ПОЖЕЛАНИЯ)" maxlength="30" autocomplete="off" enterkeyhint="done"><button id="btnKb" class="px kb" type="button">ОК</button></div>
-      <div id="actions"></div>
+      <div class="controls">
+        <div class="namerow"><input id="name" class="px" placeholder="ВВЕДИ ИМЯ (ДЛЯ ПОЖЕЛАНИЯ)" maxlength="30" autocomplete="off" enterkeyhint="done"><button id="btnKb" class="px kb" type="button">ОК</button></div>
+        <div id="actions"></div>
+      </div>
     </div>
   </main>
 </div>
 <details class="px-box">
-  <summary class="px">ЗАКРЫТЬ НАСТРОЙКИ</summary>
+  <summary class="px">НАСТРОЙКИ (НАЖМИ, ЧТОБЫ СВЕРНУТЬ)</summary>
   <div class="grid">
     <label>Заголовок на чеке <input id="title" value="С НОВЫМ 2027 ГОДОМ!"></label>
     <label>Подпись организатора <input id="org" value="СТУДКОМИССИЯ ПРОФКОМА МГУ"></label>
@@ -62,7 +70,7 @@
   <pre id="log"></pre>
 </details>
 <canvas id="fx"></canvas>
-<script src="data.js?v=2"></script>
-<script src="app.js?v=2"></script>
-<script src="fun.js?v=2"></script>
+<script src="data.js?v=3"></script>
+<script src="app.js?v=3"></script>
+<script src="fun.js?v=3"></script>
 </body></html>

@@ -148,7 +148,6 @@ function setActions(list){
 function showView(v){
   $('video').classList.toggle('hidden',v!=='cam');
   $('still').classList.toggle('hidden',v==='cam');
-  $('reels').classList.toggle('hidden',v!=='slots');
 }
 function resetReels(){['r1','r2','r3'].forEach(id=>{const w=$(id);w.classList.remove('spin','stop');w.querySelector('span').textContent='?';});}
 function toCam(){
@@ -186,7 +185,7 @@ async function runSlots(){
   if(!writeCh){try{await connectPrinter();}catch(e){log('принтер: '+errText(e));}}
   const th=choice(WISH.themes),ev=choice(th.events);
   let en;do{en=choice(WISH.endings);}while(en===lastEnding&&WISH.endings.length>1);lastEnding=en;
-  showView('slots');resetReels();
+  showView('slots');resetReels();$('slot').classList.remove('pull');void $('slot').offsetWidth;$('slot').classList.add('pull');
   await Promise.all([
     spinReel($('r1'),WISH.themes.map(t=>t.name),th.name,1500),
     spinReel($('r2'),WISH.themes.flatMap(t=>t.events),ev,2500),
