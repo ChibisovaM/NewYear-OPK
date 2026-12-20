@@ -4,65 +4,65 @@
 <title>Пожелания на НГ • Профком МГУ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1"></head>
+<link rel="stylesheet" href="style.css?v=2"></head>
 <body>
 <div id="snow"></div>
-<header>
-  <div id="heroBox" class="herobox"><img id="hero" draggable="false" class="hero" src="gz_winter.jpg" alt="Главное здание МГУ зимой"></div>
-  <button id="btnSnd" class="snd" type="button">ЗВУК: ВКЛ</button>
-  <span id="status" class="pill">принтер не подключён</span>
-  <h1>С НОВЫМ 2027 ГОДОМ!</h1>
-  <div class="sub">СТУДКОМИССИЯ ПРОФКОМА МГУ • ПОЖЕЛАНИЯ</div>
-</header>
-<main>
-  <div class="stage">
-    <aside class="side">
-      <div class="mini">
-        <div class="tag">ТВОЯ КАРТОЧКА</div>
-        <div class="prev"><canvas id="preview" width="384" height="600"></canvas></div>
-      </div>
-      <button id="btnPrinter" class="px">ПРИНТЕР</button>
-      <button id="btnFlip" class="px">КАМЕРА</button>
+<div class="app">
+  <aside class="colA">
+    <header>
+      <div id="heroBox" class="herobox"><img id="hero" draggable="false" class="hero" src="gz_winter.jpg" alt="Главное здание МГУ зимой"></div>
+      <button id="btnSnd" class="snd" type="button">ЗВУК: ВКЛ</button>
+      <h1>С НОВЫМ 2027 ГОДОМ!</h1>
+      <div class="sub">СТУДКОМИССИЯ ПРОФКОМА МГУ</div>
+      <span id="status" class="pill">принтер не подключён</span>
+    </header>
+    <div class="mini">
+      <div class="tag">ТВОЙ ЧЕК</div>
+      <div class="prev"><canvas id="preview" width="384" height="600"></canvas></div>
+    </div>
+    <div class="btnrow">
+      <button id="btnPrinter" class="px" type="button">ПРИНТЕР</button>
+      <button id="btnFlip" class="px" type="button">КАМЕРА</button>
       <button id="btnSettings" class="px" type="button">НАСТРОЙКИ</button>
-    </aside>
-    <section class="camcol">
-      <div class="tabs">
-        <button id="tabWish" class="px on" type="button">ПОЖЕЛАНИЕ</button>
-        <button id="tabRoul" class="px" type="button">РУЛЕТКА</button>
-      </div>
+    </div>
+    <div class="credit">От биби вайбкодерши @ChibisovaM</div>
+  </aside>
+  <main class="colB">
+    <div class="camstack">
       <div id="camBox" class="cam">
         <video id="video" playsinline muted autoplay></video>
         <img id="still" class="hidden" alt="">
-        <canvas id="wheel" class="hidden"></canvas>
         <div id="count"></div>
-        <div id="result" class="hidden"><b id="resCat"></b><span id="resText"></span></div>
+        <div id="reels" class="hidden">
+          <div class="reel"><small>ТЕМА</small><div id="r1" class="win"><span>?</span></div></div>
+          <div class="reel"><small>ЧТО СЛУЧИТСЯ</small><div id="r2" class="win"><span>?</span></div></div>
+          <div class="reel"><small>КАК</small><div id="r3" class="win"><span>?</span></div></div>
+        </div>
       </div>
-      <div id="legend" class="legend hidden"></div>
-      <div class="namerow"><input id="name" class="px" placeholder="ИМЯ ГОСТЯ" maxlength="40" autocomplete="off" enterkeyhint="done"><button id="btnKb" class="px kb" type="button">ОК</button></div>
+      <div class="namerow"><input id="name" class="px" placeholder="ИМЯ ГОСТЯ (ДЛЯ ПОЖЕЛАНИЯ)" maxlength="30" autocomplete="off" enterkeyhint="done"><button id="btnKb" class="px kb" type="button">ОК</button></div>
       <div id="actions"></div>
-    </section>
-  </div>
-  <details class="px-box">
-    <summary>НАСТРОЙКИ</summary>
-    <div class="grid">
-      <label>Заголовок <input id="title" value="С НОВЫМ 2027 ГОДОМ!"></label>
-      <label>Подпись организатора <input id="org" value="СТУДКОМИССИЯ ПРОФКОМА МГУ"></label>
-      <label>Контраст <input type="range" id="contrast" min="0.6" max="2.2" step="0.05" value="1.3"></label>
-      <label>Яркость <input type="range" id="bright" min="-60" max="60" step="1" value="10"></label>
-      <label>Таймер, сек <input type="number" id="timer" value="3" min="0" max="10"></label>
-      <label class="file">Фото из файла<input type="file" id="file" accept="image/*"></label>
-      <label>Тёмность печати (energy) <input type="number" id="energy" value="14000"></label>
-      <label>Скорость (меньше = темнее) <input type="number" id="speed" value="28"></label>
-      <label>Прогон бумаги, строк <input type="number" id="feed" value="40"></label>
-      <label>Размер пакета, байт <input type="number" id="chunk" value="96"></label>
-      <label>Пауза между пакетами, мс <input type="number" id="delay" value="12"></label>
     </div>
-    <pre id="log"></pre>
-  </details>
-</main>
-<footer class="credit">От биби вайбкодерши @ChibisovaM</footer>
+  </main>
+</div>
+<details class="px-box">
+  <summary class="px">ЗАКРЫТЬ НАСТРОЙКИ</summary>
+  <div class="grid">
+    <label>Заголовок на чеке <input id="title" value="С НОВЫМ 2027 ГОДОМ!"></label>
+    <label>Подпись организатора <input id="org" value="СТУДКОМИССИЯ ПРОФКОМА МГУ"></label>
+    <label>Контраст <input type="range" id="contrast" min="0.6" max="2.2" step="0.05" value="1.3"></label>
+    <label>Яркость <input type="range" id="bright" min="-60" max="60" step="1" value="10"></label>
+    <label>Таймер, сек <input type="number" id="timer" value="3" min="0" max="10"></label>
+    <label class="file">Фото из файла<input type="file" id="file" accept="image/*"></label>
+    <label>Тёмность печати (energy) <input type="number" id="energy" value="14000"></label>
+    <label>Скорость (меньше = темнее) <input type="number" id="speed" value="28"></label>
+    <label>Прогон бумаги, строк <input type="number" id="feed" value="40"></label>
+    <label>Размер пакета, байт <input type="number" id="chunk" value="96"></label>
+    <label>Пауза между пакетами, мс <input type="number" id="delay" value="12"></label>
+  </div>
+  <pre id="log"></pre>
+</details>
 <canvas id="fx"></canvas>
-<script src="data.js?v=1"></script>
-<script src="app.js?v=1"></script>
-<script src="fun.js?v=1"></script>
+<script src="data.js?v=2"></script>
+<script src="app.js?v=2"></script>
+<script src="fun.js?v=2"></script>
 </body></html>
