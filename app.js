@@ -61,19 +61,21 @@ async function printCanvas(cv){
 
 // ---------- Камера ----------
 const video=$('video'); let facing='user', stream=null, lastPhoto=null, camStarting=false;
+function applyZoom(){const z=Math.max(1,+$('zoom').value||1);video.style.transform=(facing==='user'?'scaleX(-1) ':'')+'scale('+z+')';}
 const camLive=()=>{const t=stream&&stream.getVideoTracks()[0];return !!(t&&t.readyState==='live'&&video.videoWidth>0);};
 async function startCam(){
   if(camStarting)return;camStarting=true;
   try{
     if(stream)stream.getTracks().forEach(t=>t.stop());
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280}},audio:false});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1920}},audio:false});
     stream.getVideoTracks().forEach(t=>{t.onended=()=>{log('камера остановилась, перезапуск');setTimeout(startCam,500);};});
     window.audioKick&&audioKick();
-    video.srcObject=stream;video.classList.toggle('mirror',facing==='user');
+    video.srcObject=stream;video.classList.toggle('mirror',facing==='user');applyZoom();
     try{await video.play();}catch(_){}
   }catch(e){log('камера: '+errText(e));}
   camStarting=false;
 }
+$('zoom').addEventListener('input',applyZoom);
 $('btnFlip').onclick=()=>{facing=facing==='user'?'environment':'user';startCam();};
 let lastT=-1,stall=0;
 setInterval(()=>{
@@ -153,18 +155,18 @@ function render(){
   y+=ph+8;
   line(y);y+=10;
   if(text){
-    let fs=24,lines=[];
-    for(;fs>=15;fs--){ctx.font='bold '+fs+'px '+SANS;lines=wrap(ctx,text,W-2*M);if(lines.length*(fs+8)<=300)break;}
+    let fs=21,lines=[];
+    for(;fs>=13;fs--){ctx.font='bold '+fs+'px '+SANS;lines=wrap(ctx,text,W-2*M);if(lines.length*(fs+7)<=300)break;}
     ctx.font='bold '+fs+'px '+SANS;
-    for(const l of lines){bold(l,W/2,y+fs);y+=fs+8;}
+    for(const l of lines){bold(l,W/2,y+fs);y+=fs+7;}
   }else{
     ctx.font='bold 19px '+SANS;
     for(const l of wrap(ctx,'Здесь появится пожелание от студкомиссии',W-2*M)){bold(l,W/2,y+19);y+=27;}
   }
   y+=2;line(y);y+=8;
   rowTxt('ИТОГО:','1 ПОЖЕЛАНИЕ',16,y+14,' ');y+=24;
-  {const T='Спасибо! Ждём вас в 2027 году!';ctx.save();ctx.font='bold 20px '+MONO;const w0=ctx.measureText(T).width||1;ctx.restore();
-   const fs2=Math.min(24,20*(W-2*M)/w0);mono(T,M,y+fs2,fs2,'left');y+=Math.ceil(fs2)+4;}
+  {const T='Спасибо! Приходите ещё';ctx.save();ctx.font='bold 20px '+MONO;const w0=ctx.measureText(T).width||1;ctx.restore();
+   const fs2=Math.min(28,20*(W-2*M)/w0);mono(T,M,y+fs2,fs2,'left');y+=Math.ceil(fs2)+4;}
   const H=Math.min(1600,y+2),img=ctx.getImageData(0,0,W,H);cv.height=H;ctx.putImageData(img,0,0);
   const id=ctx.getImageData(0,0,W,H),dd=id.data;
   for(let i=0;i<dd.length;i+=4){const v=dd[i]<200?0:255;dd[i]=dd[i+1]=dd[i+2]=v;}
@@ -197,8 +199,12 @@ function afterPhoto(src){
   setActions([['ОК, КРУТИМ!',runSlots],['ПЕРЕСНЯТЬ',toCam]]);
 }
 async function countdown(){const s=+$('timer').value||0;for(let i=s;i>0;i--){$('count').textContent=i;window.sfx&&sfx('tick');await sleep(1000);}$('count').textContent='';}
-function snap(){const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;
-  const x=c.getContext('2d');if(facing==='user'){x.translate(c.width,0);x.scale(-1,1);}x.drawImage(video,0,0);return c;}
+function snap(){
+  const z=Math.max(1,+$('zoom').value||1),vw=video.videoWidth,vh=video.videoHeight,cw=Math.round(vw/z),ch=Math.round(vh/z);
+  const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');
+  if(facing==='user'){x.translate(cw,0);x.scale(-1,1);}
+  x.drawImage(video,Math.round((vw-cw)/2),Math.round((vh-ch)/2),cw,ch,0,0,cw,ch);return c;
+}
 function askName(){
   const n=$('name');n.classList.remove('need');void n.offsetWidth;n.classList.add('need');
   n.placeholder='СНАЧАЛА ВВЕДИ ИМЯ!';n.focus();
