@@ -242,9 +242,7 @@ async function runSlots(){
   try{
     if(!writeCh){try{await connectPrinter();}catch(e){log('принтер: '+errText(e));}}
     const th=choice(WISH.themes),ev=choice(th.events);
-    const okEn=WISH.endings.filter(x=>!(WISH.only&&WISH.only[x])||WISH.only[x].includes(ev));
-    const pool=okEn.filter(x=>x!==lastEnding);
-    const en=choice(pool.length?pool:okEn);lastEnding=en;
+    let en;do{en=choice(WISH.endings);}while(en===lastEnding&&WISH.endings.length>1);lastEnding=en;
     showView('slots');resetReels();$('slot').classList.remove('pull');void $('slot').offsetWidth;$('slot').classList.add('pull');
     await Promise.all([
       spinReel($('r1'),WISH.themes.map(t=>t.name),th.name,1500),
