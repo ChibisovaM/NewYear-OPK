@@ -4,7 +4,7 @@
 <title>Пожелания на НГ • Профком МГУ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14"></head>
+<link rel="stylesheet" href="style.css?v=15"></head>
 <body>
 <script>
 (function(){var r=document.documentElement;
@@ -19,13 +19,16 @@ addEventListener('focusout',function(){setTimeout(function(){set();window.scroll
 <div class="app">
   <aside class="colA">
     <header>
-      <div id="heroBox" class="herobox"><img id="hero" draggable="false" class="hero" src="team_pixel.jpg" alt="Студкомиссия Профкома МГУ"></div>
-      <button id="btnSnd" class="snd" type="button">ЗВУК: ВКЛ</button>
+      <div id="heroBox" class="herobox"><img id="hero" draggable="false" class="hero" src="team_pixel.jpg" alt="Студкомиссия Профкома МГУ">
+        <button id="btnSnd" class="snd" type="button">ЗВУК: ВКЛ</button>
+        <button id="btnGar" class="snd gar" type="button">ГИРЛЯНДА: БЕГ</button></div>
       <h1>С НАСТУПАЮЩИМ НОВЫМ ГОДОМ!<img id="h1logo" class="h1logo" alt="ОПК"></h1>
       <div class="sub">ПОЛУЧИ СВОЙ ЧЕК С ПОЖЕЛАНИЕМ</div>
       <span id="status" class="pill">принтер не подключён</span>
+      <span id="qpill" class="pill q hidden"></span>
     </header>
     <div class="mini">
+      <div id="feed" class="feed"></div>
       <div class="prev"><canvas id="preview" width="384" height="600"></canvas></div>
     </div>
     <div class="btnrow">
@@ -40,6 +43,8 @@ addEventListener('focusout',function(){setTimeout(function(){set();window.scroll
         <video id="video" playsinline muted autoplay></video>
         <img id="still" class="hidden" alt="">
         <div id="count"></div>
+        <div id="shutter"><i class="sh t"></i><i class="sh b"></i></div>
+        <div id="flash"></div>
       </div>
       <div id="slot" class="slot">
         <div class="slot-top"><div class="bulbs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="slot-title">ПОЖЕЛАНИЯ НА 2027</span><div class="bulbs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
@@ -66,6 +71,7 @@ addEventListener('focusout',function(){setTimeout(function(){set();window.scroll
   <div class="grid">
     <label>Заголовок на чеке <input id="title" value="С НОВЫМ 2027 ГОДОМ!"></label>
     <label>Подпись организатора <input id="org" value="ПОЖЕЛАНИЕ ОТ ПРОФКОМА МГУ"></label>
+    <label>Стиль чека <select id="rstyle"><option value="pixel">Пиксель</option><option value="classic">Классика</option><option value="minimal">Минимал</option></select></label>
     <label>Мелодия <select id="song"></select></label>
     <label>Автосмена мелодии <select id="autoSong"><option value="1">Вкл (каждые 2 минуты)</option><option value="0">Выкл</option></select></label>
     <label>Зум камеры (1–4) <input type="number" id="zoom" value="2" min="1" max="4" step="0.1"></label>
@@ -79,10 +85,17 @@ addEventListener('focusout',function(){setTimeout(function(){set();window.scroll
     <label>Размер пакета, байт <input type="number" id="chunk" value="96"></label>
     <label>Пауза между пакетами, мс <input type="number" id="delay" value="12"></label>
   </div>
-  <div id="ver" style="font-size:9px;margin-top:8px">Версия: 14</div>
+  <div class="adm">
+    <div id="qinfo">Очередь печати: 0</div>
+    <div class="admrow"><button id="btnQPrint" class="px" type="button">ДОПЕЧАТАТЬ ОЧЕРЕДЬ</button><button id="btnQClear" class="px" type="button">ОЧИСТИТЬ ОЧЕРЕДЬ</button></div>
+    <details class="sub-box"><summary class="px">СТАТИСТИКА ВЕЧЕРА</summary><pre id="statsOut"></pre><button id="btnStatsReset" class="px" type="button">ОБНУЛИТЬ СТАТИСТИКУ</button></details>
+    <div class="admrow"><button id="btnKiosk" class="px" type="button">ВКЛЮЧИТЬ РЕЖИМ БУДКИ</button></div>
+    <div class="hint">Выйти из режима будки: удерживать лого ОПК под фото 3 секунды.</div>
+  </div>
+  <div id="ver" style="font-size:9px;margin-top:8px">Версия: 15</div>
   <pre id="log"></pre>
 </details>
-<script src="data.js?v=14"></script>
-<script src="app.js?v=14"></script>
-<script src="fun.js?v=14"></script>
+<script src="data.js?v=15"></script>
+<script src="app.js?v=15"></script>
+<script src="fun.js?v=15"></script>
 </body></html>

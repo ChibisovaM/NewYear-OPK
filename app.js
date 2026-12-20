@@ -17,15 +17,28 @@ let device=null, writeCh=null;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function setStatus(t,ok){const s=$('status');s.textContent=t;s.classList.toggle('ok',!!ok);}
 
-async function connectPrinter(){
-  if(!navigator.bluetooth){alert('Нет Web Bluetooth. На iPad открой страницу в браузере Bluefy.');return;}
-  device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SERVICE]});
-  device.addEventListener('gattserverdisconnected',()=>{writeCh=null;setStatus('отключён',false);log('отключён');});
+const onDisc=()=>{writeCh=null;setStatus('отключён',false);log('отключён');};
+async function openChannel(){
   const srv=await device.gatt.connect();
   let svc; try{svc=await srv.getPrimaryService(SERVICE);}catch(e){log('нет сервиса ae30, ищу любой');svc=(await srv.getPrimaryServices())[0];}
   try{writeCh=await svc.getCharacteristic(CH_WRITE);}catch(e){
     const cs=await svc.getCharacteristics(); writeCh=cs.find(c=>c.properties.writeWithoutResponse||c.properties.write);}
   setStatus('принтер: '+(device.name||'подключён'),true); log('ok '+(device.name||'')+' ch='+writeCh.uuid);
+}
+async function connectPrinter(){
+  if(!navigator.bluetooth){alert('Нет Web Bluetooth. На iPad открой страницу в браузере Bluefy.');return;}
+  device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SERVICE]});
+  device.addEventListener('gattserverdisconnected',onDisc);
+  await openChannel();
+  flushQueue();
+}
+let reconnecting=false;
+async function tryReconnect(){
+  if(writeCh)return true;
+  if(!device||reconnecting)return !!writeCh;
+  reconnecting=true;
+  try{await openChannel();}catch(e){log('переподключение: '+errText(e));}
+  reconnecting=false;return !!writeCh;
 }
 async function send(bytes){
   const n=+$('chunk').value||96, dl=+$('delay').value||12;
@@ -43,8 +56,7 @@ function canvasToBits(cv){
   return rows;
 }
 async function printCanvas(cv){
-  if(!writeCh){await connectPrinter();}
-  if(!writeCh)return;
+  if(!writeCh)throw new Error('Принтер не подключён');
   const rows=canvasToBits(cv),en=+$('energy').value,sp=+$('speed').value,feed=+$('feed').value;
   const out=[];
   out.push(pkt(CMD.quality,[0x32]));
@@ -120,7 +132,29 @@ function wrap(ctx,text,maxW){const words=text.split(' '),lines=[];let l='';for(c
 const TREEBMP=['....#....','...###...','..#####..','...###...','..#####..','.#######.','..#####..','.#######.','#########','....#....','....#....'];
 const LOGOBMP=[".................#.................", "...................................", ".................#.................", ".................#.................", ".................#.................", ".................#.................", ".................#.................", ".................#.................", "................###................", "................###................", "................###................", "...............#####...............", "...............#####...............", "...............#####...............", "...............#####...............", "...............#####...............", ".............#.#####.#.............", ".............#.#####.#.............", ".#..........###########..........#.", ".#..........###########..........#.", "###.........###########.........###", "###.........###########.........###", "###.........###########.........###", "###.#.......###########.......#.###", "######......###########......######", "######......###########......######", "###################################", "###################################", "###################################", "###################################", "########...........................", "######.............................", "#####...##..###.#..#..#...#.###.#.#", "#####..#..#.#.#.###...##.##.#...#.#", "#####..#..#.#.#.#.#...#.#.#.#....##", "####....##..#.#.#..#..#...#.#...##.", "####..............................."];
 const rcNext=()=>(+localStorage.getItem('rcN')||0)+1;
+const pxc=document.createElement('canvas');
+function pxDraw(ctx,t,x,y,k,al){
+  t=String(t).replace(/[«»„“”]/g,'"');
+  const w=Math.max(8,t.length*8);
+  pxc.width=w;pxc.height=10;
+  const p=pxc.getContext('2d');p.font='8px "Press Start 2P", monospace';p.textBaseline='top';p.fillStyle='#000';p.fillText(t,0,0);
+  const id=p.getImageData(0,0,w,10),d=id.data;
+  for(let i=3;i<d.length;i+=4){d[i]=d[i]>110?255:0;d[i-3]=d[i-2]=d[i-1]=0;}
+  p.putImageData(id,0,0);
+  const dw=w*k,x0=Math.round(al==='center'?x-dw/2:al==='right'?x-dw:x);
+  ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(pxc,0,0,w,10,x0,y,dw,10*k);ctx.restore();
+}
+function wrapChars(text,maxC){
+  const lines=[];let l='';
+  for(let w of text.split(' ')){
+    while(w.length>maxC){if(l){lines.push(l);l='';}lines.push(w.slice(0,maxC));w=w.slice(maxC);}
+    const t=l?l+' '+w:w;
+    if(t.length>maxC&&l){lines.push(l);l=w;}else l=t;
+  }
+  if(l)lines.push(l);return lines;
+}
 function render(){
+  const st=($('rstyle')&&$('rstyle').value)||'pixel';
   const photo=lastPhoto,title=$('title').value,org=$('org').value,name=$('name').value.trim();
   const text=parts?compose(name,parts.ev,parts.en):null;
   const cv=$('preview'),ctx=cv.getContext('2d');
@@ -131,30 +165,58 @@ function render(){
   const rowTxt=(l,r,fs,y,fill)=>{ctx.save();ctx.font='bold '+fs+'px '+MONO;const cw=ctx.measureText('0').width||fs*0.6,cols=Math.floor((W-2*M)/cw);ctx.restore();
     let n=cols-l.length-r.length;if(n<2){l=l.slice(0,Math.max(1,cols-r.length-2));n=cols-l.length-r.length;}
     mono(l+(fill||'.').repeat(Math.max(1,n))+r,M,y,fs,'left');};
+  const px=(t,x,y,k,al)=>pxDraw(ctx,t,x,y,k,al);
+  const rowPx=(l,r,k,y)=>{const cols=Math.floor((W-2*M)/(8*k));let n=cols-l.length-r.length;if(n<1){l=l.slice(0,Math.max(1,cols-r.length-1));n=Math.max(1,cols-l.length-r.length);}px(l+' '.repeat(n)+r,M,y,k,'left');};
   const line=y=>{ctx.save();ctx.strokeStyle='#000';ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(M,y);ctx.lineTo(W-M,y);ctx.stroke();ctx.restore();};
   const bmp=(rows,x0,y0,S)=>{ctx.fillStyle='#000';rows.forEach((r,ry)=>{for(let rx=0;rx<r.length;rx++)if(r[rx]==='#')ctx.fillRect(x0+rx*S,y0+ry*S,S,S);});};
   const fit=(t,max,min,x,y,wmax)=>{let fs=max;ctx.font='bold '+fs+'px '+SANS;while(ctx.measureText(t).width>wmax&&fs>min){fs--;ctx.font='bold '+fs+'px '+SANS;}bold(t,x,y+fs);return fs;};
   const p2=n=>String(n).padStart(2,'0'),d=new Date();
   const dateS=p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2)+' '+p2(d.getHours())+':'+p2(d.getMinutes());
-  const TS=3,TW=9*TS,TH=TREEBMP.length*TS;
+  const rn='ЧЕК №'+String(rcNext()).padStart(4,'0');
+  const TS=3,TW=9*TS,TH=TREEBMP.length*TS,LW=LOGOBMP[0].length,LH=LOGOBMP.length;
   let y=8;
-  const LW=LOGOBMP[0].length,LH=LOGOBMP.length;
-  bmp(TREEBMP,M,y,TS);bmp(LOGOBMP,W-M-LW,y,1);
-  const tfs=fit(title,26,13,W/2,y+2,W-2*M-2*Math.max(TW,LW)-16);
-  y+=Math.max(TH,LH,tfs+4)+4;
-  mono(org,W/2,y+11,13,'center');y+=16;
-  line(y);y+=10;
-  rowTxt('ЧЕК №'+String(rcNext()).padStart(4,'0'),dateS,14,y+12);y+=18;
-  line(y);y+=8;
+  // ---- шапка
+  if(st==='classic'){
+    bmp(TREEBMP,M,y,TS);bmp(LOGOBMP,W-M-LW,y,1);
+    const tfs=fit(title,26,13,W/2,y+2,W-2*M-2*Math.max(TW,LW)-16);
+    y+=Math.max(TH,LH,tfs+4)+4;
+    mono(org,W/2,y+11,13,'center');y+=16;
+    line(y);y+=10;
+    rowTxt(rn,dateS,14,y+12);y+=18;
+    line(y);y+=8;
+  }else if(st==='pixel'){
+    bmp(TREEBMP,M,y,TS);bmp(LOGOBMP,W-M-LW,y,1);
+    const hh=Math.max(TH,LH);
+    px('* 2027 *',W/2,y+Math.round((hh-16)/2),2,'center');
+    y+=hh+6;
+    const tk=title.length*16<=W-2*M?2:1;
+    px(title,W/2,y,tk,'center');y+=8*tk+6;
+    px(org,W/2,y,1,'center');y+=14;
+    line(y);y+=8;
+    rowPx(rn,dateS,1,y);y+=14;
+  }else{
+    const tfs=fit(title,20,12,W/2,y,W-2*M);y+=tfs+8;
+    mono(org,W/2,y+10,12,'center');y+=18;
+    line(y);y+=8;
+  }
+  // ---- фото
   if(photo){
     const sw=photo.videoWidth||photo.width,sh=photo.videoHeight||photo.height,s=Math.min(sw/pw,sh/ph);
     const c=document.createElement('canvas');c.width=pw;c.height=ph;
     c.getContext('2d').drawImage(photo,(sw-pw*s)/2,(sh-ph*s)/2,pw*s,ph*s,0,0,pw,ph);
     ctx.drawImage(dither(c,pw,ph,+$('contrast').value,+$('bright').value),M,y);
-  }else{ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeRect(M+1,y+1,pw-2,ph-2);ctx.font='bold 22px '+SANS;bold('ТВОЁ ФОТО',W/2,y+ph/2+8);}
+  }else{ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeRect(M+1,y+1,pw-2,ph-2);
+    if(st==='pixel')px('ТВОЁ ФОТО',W/2,y+ph/2-8,2,'center');else{ctx.font='bold 22px '+SANS;bold('ТВОЁ ФОТО',W/2,y+ph/2+8);}}
   y+=ph+8;
   line(y);y+=10;
-  if(text){
+  // ---- пожелание
+  if(st==='pixel'){
+    const src=text||'Здесь появится пожелание от студкомиссии';
+    let k=2,lines=wrapChars(src,Math.floor((W-2*M)/16));
+    if(lines.length*24>300){k=1;lines=wrapChars(src,Math.floor((W-2*M)/8));}
+    const gap=k===2?8:6;
+    for(const l of lines){px(l,W/2,y,k,'center');y+=8*k+gap;}
+  }else if(text){
     let fs=21,lines=[];
     for(;fs>=13;fs--){ctx.font='bold '+fs+'px '+SANS;lines=wrap(ctx,text,W-2*M);if(lines.length*(fs+7)<=300)break;}
     ctx.font='bold '+fs+'px '+SANS;
@@ -164,14 +226,75 @@ function render(){
     for(const l of wrap(ctx,'Здесь появится пожелание от студкомиссии',W-2*M)){bold(l,W/2,y+19);y+=27;}
   }
   y+=2;line(y);y+=8;
-  rowTxt('ИТОГО:','1 ПОЖЕЛАНИЕ',16,y+14,' ');y+=24;
-  mono('Спасибо! Приходите ещё',W/2,y+16,16,'center');y+=22;
+  // ---- подвал
+  if(st==='classic'){
+    rowTxt('ИТОГО:','1 ПОЖЕЛАНИЕ',16,y+14,' ');y+=24;
+    mono('Спасибо! Приходите ещё',W/2,y+16,16,'center');y+=22;
+  }else if(st==='pixel'){
+    rowPx('ИТОГО:','1 ПОЖЕЛАНИЕ',2,y);y+=24;
+    px('Спасибо! Приходите ещё',W/2,y,2,'center');y+=20;
+  }else{
+    mono('Спасибо! Приходите ещё',W/2,y+12,12,'center');y+=18;
+  }
   const H=Math.min(1600,y+2),img=ctx.getImageData(0,0,W,H);cv.height=H;ctx.putImageData(img,0,0);
   const id=ctx.getImageData(0,0,W,H),dd=id.data;
   for(let i=0;i<dd.length;i+=4){const v=dd[i]<200?0:255;dd[i]=dd[i+1]=dd[i+2]=v;}
   ctx.putImageData(id,0,0);
 }
 ['title','org','name','contrast','bright'].forEach(i=>$(i).addEventListener('input',render));
+
+// ---------- Очередь печати, статистика, лента ----------
+const lsGet=(k,dflt)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?dflt:v;}catch(e){return dflt;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){log('память переполнена: '+k);}};
+let queue=lsGet('pq',[]),feed=lsGet('feed',[]),flushing=false,printing=false;
+let stats=Object.assign({printed:0,wishes:0,themes:{},endings:{},events:{}},lsGet('stats',{}));
+let phase='cam',idleT=null;
+function updQueueUI(){const n=queue.length,q=$('qpill');if(q){q.textContent='в очереди: '+n;q.classList.toggle('hidden',!n);}const qi=$('qinfo');if(qi)qi.textContent='Очередь печати: '+n;}
+function saveQueue(){lsSet('pq',queue);updQueueUI();}
+function enqueue(cv){queue.push({url:cv.toDataURL('image/png')});if(queue.length>15)queue.shift();saveQueue();}
+function urlToCanvas(url){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);res(c);};im.onerror=rej;im.src=url;});}
+async function flushQueue(){
+  if(flushing||printing||busy||!writeCh||!queue.length)return;
+  flushing=true;let n=0;
+  try{
+    while(queue.length&&writeCh&&!printing){
+      const cv=await urlToCanvas(queue[0].url);
+      await printCanvas(cv);
+      queue.shift();saveQueue();stats.printed++;saveStats();n++;
+      await sleep(1500);
+    }
+  }catch(e){log('очередь: '+errText(e));writeCh=null;setStatus('отключён',false);}
+  flushing=false;updQueueUI();
+  if(n&&window.manSay)manSay('Допечатал из очереди: '+n+' шт.!',3,1);
+  if(n&&window.sfx)sfx('done');
+}
+setInterval(async()=>{if(!queue.length||flushing||printing||busy)return;if(!writeCh)await tryReconnect();flushQueue();},8000);
+function saveStats(){lsSet('stats',stats);renderStats();}
+const bump=(o,k)=>{o[k]=(o[k]||0)+1;};
+function renderStats(){
+  const el=$('statsOut');if(!el)return;
+  const top=(o,n)=>Object.entries(o).sort((x,y)=>y[1]-x[1]).slice(0,n);
+  const tot=Object.values(stats.themes).reduce((x,y)=>x+y,0)||1;
+  const L=['Напечатано чеков: '+stats.printed,'Выпало пожеланий: '+stats.wishes,'','ТЕМЫ:'];
+  top(stats.themes,10).forEach(([k,v])=>L.push('  '+k+' — '+v+' ('+Math.round(v*100/tot)+'%)'));
+  L.push('','КОНЦОВКИ:');top(stats.endings,10).forEach(([k,v])=>L.push('  '+v+' × '+k));
+  L.push('','ЧАЩЕ ВСЕГО ВЫПАДАЛО:');top(stats.events,5).forEach(([k,v])=>L.push('  '+v+' × '+k));
+  el.textContent=L.join('\n');
+}
+function drawFeed(isNew){
+  const el=$('feed');if(!el)return;el.innerHTML='';
+  feed.forEach((u,i)=>{const im=document.createElement('img');im.src=u;im.className='fi'+(i===0&&isNew?' new':'');im.draggable=false;el.appendChild(im);});
+}
+function addFeed(cv){
+  const w=120,h=Math.round(cv.height*w/cv.width),c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(cv,0,0,w,h);
+  feed.unshift(c.toDataURL('image/png'));if(feed.length>12)feed.length=12;
+  try{localStorage.setItem('feed',JSON.stringify(feed));}catch(e){feed.length=5;}
+  drawFeed(true);
+}
+function setPhase(p){phase=p;const s=$('slot');if(s)s.classList.toggle('ready',p==='review');armIdle();}
+function armIdle(){clearTimeout(idleT);if(phase==='done')idleT=setTimeout(()=>{if(phase==='done'&&!busy){$('name').value='';window.resetGreet&&resetGreet();toCam();}},120000);}
+document.addEventListener('pointerdown',armIdle,true);
 
 // ---------- Экраны ----------
 function setActions(list){
@@ -186,18 +309,24 @@ function resetReels(){['r1','r2','r3'].forEach(id=>{const w=$(id);w.classList.re
 function toCam(){
   if(busy)return;
   if(!camLive())startCam();
-  lastPhoto=null;parts=null;resetReels();showView('cam');render();setActions([['СНЯТЬ ФОТО',shoot]]);
+  setPhase('cam');lastPhoto=null;parts=null;resetReels();showView('cam');render();setActions([['СНЯТЬ ФОТО',shoot]]);
 }
 function nextGuest(){
   if(busy)return;
-  $('name').value='';
+  $('name').value='';window.resetGreet&&resetGreet();
   toCam();
 }
 function afterPhoto(src){
+  $('slot').classList.remove('pull');setPhase('review');
   $('still').src=src;parts=null;resetReels();render();showView('review');
   setActions([['ОК, КРУТИМ!',runSlots],['ПЕРЕСНЯТЬ',toCam]]);
 }
-async function countdown(){const s=+$('timer').value||0;for(let i=s;i>0;i--){$('count').textContent=i;window.sfx&&sfx('tick');await sleep(1000);}$('count').textContent='';}
+async function countdown(){
+  const s=+$('timer').value||0;
+  window.garland&&garland.boost('count');
+  try{for(let i=s;i>0;i--){$('count').textContent=i;window.sfx&&sfx('tick');await sleep(1000);}}
+  finally{$('count').textContent='';window.garland&&garland.boost(null);}
+}
 function snap(){
   const z=Math.max(1,+$('zoom').value||1),vw=video.videoWidth,vh=video.videoHeight,cw=Math.round(vw/z),ch=Math.round(vh/z);
   const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');
@@ -217,7 +346,7 @@ async function shoot(){
   try{
     const t0=video.currentTime;await sleep(250);
     if(!camLive()||video.currentTime===t0){log('камера не отвечает, перезапуск');await startCam();await sleep(900);}
-    await countdown();window.sfx&&sfx('shutter');
+    await countdown();window.sfx&&sfx('shutter');window.fxShot&&fxShot();
     if(!video.videoWidth){busy=false;startCam();alert('Камера не отвечает, перезапускаю. Нажми ещё раз.');return;}
     lastPhoto=snap();busy=false;afterPhoto(lastPhoto.toDataURL('image/jpeg',0.9));}
   catch(e){busy=false;log('ОШИБКА '+errText(e));alert('Ошибка: '+errText(e));}
@@ -236,41 +365,51 @@ function spinReel(el,pool,final,dur){
     })();
   });
 }
-async function runSlots(){
-  if(busy)return;busy=true;setActions([]);
+async function runSlots(fromLever){
+  if(busy)return;busy=true;setActions([]);setPhase('slots');
+  window.garland&&garland.boost('spin');
+  if(fromLever!==true&&window.sfx)sfx('lever');
   let ok=false;
   try{
-    if(!writeCh){try{await connectPrinter();}catch(e){log('принтер: '+errText(e));}}
+    if(!writeCh){if(device)await tryReconnect();else{try{await connectPrinter();}catch(e){log('принтер: '+errText(e));}}}
     const th=choice(WISH.themes),ev=choice(th.events);
     let en;do{en=choice(WISH.endings);}while(en===lastEnding&&WISH.endings.length>1);lastEnding=en;
-    showView('slots');resetReels();$('slot').classList.remove('pull');void $('slot').offsetWidth;$('slot').classList.add('pull');
+    showView('slots');resetReels();$('slot').classList.remove('pull');void $('slot').offsetWidth;
+    if(fromLever!==true)$('slot').classList.add('pull');
     await Promise.all([
       spinReel($('r1'),WISH.themes.map(t=>t.name),th.name,1500),
       spinReel($('r2'),WISH.themes.flatMap(t=>t.events),ev,2500),
       spinReel($('r3'),WISH.endings,en,3500)
     ]);
-    parts={ev,en};render();window.sfx&&sfx('fanfare');
+    parts={ev,en};render();
+    bump(stats.themes,th.name);bump(stats.endings,en);bump(stats.events,ev);stats.wishes++;saveStats();
+    window.sfx&&sfx('fanfare');
     window.manReact&&manReact(th.name);
     await sleep(900);
     ok=true;
   }catch(e){
     log('ОШИБКА '+errText(e));alert('Ошибка: '+errText(e));
   }finally{
-    busy=false;
+    busy=false;window.garland&&garland.boost(null);
   }
   if(ok){await printNow();}
-  else{showView('review');setActions([['ОК, КРУТИМ!',runSlots],['ПЕРЕСНЯТЬ',toCam]]);}
+  else{showView('review');setPhase('review');setActions([['ОК, КРУТИМ!',runSlots],['ПЕРЕСНЯТЬ',toCam]]);}
 }
 async function printNow(){
-  if(!writeCh){
-    alert('Принтер не подключён. Нажми «ПРИНТЕР», потом «ПЕЧАТЬ ЕЩЁ РАЗ».');
-    setActions([['ПЕЧАТЬ ЕЩЁ РАЗ',printNow],['СЛЕДУЮЩИЙ ГОСТЬ',nextGuest]]);return;
-  }
-  busy=true;setActions([['ПЕЧАТАЮ...',()=>{}]]);
-  try{await printCanvas($('preview'));window.sfx&&sfx('done');
-    if(parts&&!parts.counted){parts.counted=true;localStorage.setItem('rcN',String(rcNext()));}}
-  catch(e){log('ОШИБКА '+errText(e));alert('Ошибка печати: '+errText(e));}
-  busy=false;
+  if(busy)return;
+  busy=true;printing=true;setActions([['ПЕЧАТАЮ...',()=>{}]]);
+  const cv=$('preview');
+  if(parts&&!parts.counted){parts.counted=true;localStorage.setItem('rcN',String(rcNext()));}
+  let ok=false;
+  try{
+    let guard=0;while(flushing&&guard++<100)await sleep(300);
+    if(!writeCh&&device)await tryReconnect();
+    if(writeCh){await printCanvas(cv);ok=true;}
+  }catch(e){log('ОШИБКА печати '+errText(e));writeCh=null;setStatus('отключён',false);}
+  if(ok){window.sfx&&sfx('done');stats.printed++;saveStats();}
+  else{enqueue(cv);window.sfx&&sfx('tick');window.manSay&&manSay('Принтер не отвечает. Чек в очереди!',3.2,1);}
+  if(!parts||!parts.fed){if(parts)parts.fed=true;addFeed(cv);}
+  printing=false;busy=false;setPhase('done');
   setActions([['СЛЕДУЮЩИЙ ГОСТЬ',nextGuest],['ПЕЧАТЬ ЕЩЁ РАЗ',printNow]]);
 }
 
@@ -278,4 +417,35 @@ async function printNow(){
 $('btnPrinter').onclick=async()=>{log('нажато; bluetooth='+!!navigator.bluetooth);try{await connectPrinter();}catch(e){log('ОШИБКА '+errText(e));alert('Ошибка: '+errText(e));}};
 $('name').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();});
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{lastPhoto=im;afterPhoto(im.src);};im.src=URL.createObjectURL(f);};
+$('rstyle').value=localStorage.getItem('rstyle')||'pixel';
+$('rstyle').addEventListener('change',()=>{localStorage.setItem('rstyle',$('rstyle').value);render();});
+$('btnQPrint').onclick=async()=>{if(!writeCh){if(device)await tryReconnect();else{try{await connectPrinter();}catch(e){log(errText(e));}}}flushQueue();};
+$('btnQClear').onclick=()=>{if(confirm('Очистить очередь печати ('+queue.length+' шт.)?')){queue=[];saveQueue();}};
+$('btnStatsReset').onclick=()=>{if(confirm('Обнулить статистику вечера?')){stats={printed:0,wishes:0,themes:{},endings:{},events:{}};saveStats();}};
+drawFeed(false);updQueueUI();renderStats();
+if(document.fonts&&document.fonts.load)document.fonts.load('8px "Press Start 2P"').then(()=>render()).catch(()=>{});
+(function(){
+  const lev=$('slot').querySelector('.lever'),ball=lev.querySelector('.ball');
+  let drag=null,lastStep=0;
+  const travel=()=>Math.max(20,lev.clientHeight-38);
+  lev.addEventListener('pointerdown',e=>{
+    if(phase!=='review'||busy){if(phase==='cam'&&window.manSay)manSay('Сначала сфоткайся!',2.2,0.6);return;}
+    drag={y0:e.clientY,p:0};lastStep=0;
+    try{lev.setPointerCapture(e.pointerId);}catch(_){}
+    ball.style.animation='none';ball.style.transition='none';e.preventDefault();window.sfx&&sfx('tick');
+  });
+  lev.addEventListener('pointermove',e=>{
+    if(!drag)return;
+    const d=Math.max(0,Math.min(travel(),e.clientY-drag.y0));
+    drag.p=d/travel();ball.style.top=d+'px';
+    const step=Math.floor(d/12);if(step!==lastStep){lastStep=step;window.sfx&&sfx('tick');}
+  });
+  const end=()=>{
+    if(!drag)return;const p=drag.p;drag=null;
+    ball.style.transition='top .25s steps(5)';ball.style.top='0px';
+    setTimeout(()=>{ball.style.transition='';ball.style.top='';ball.style.animation='';},320);
+    if(p>=0.7&&phase==='review'&&!busy){window.sfx&&sfx('lever');runSlots(true);}
+  };
+  lev.addEventListener('pointerup',end);lev.addEventListener('pointercancel',end);
+})();
 startCam();toCam();

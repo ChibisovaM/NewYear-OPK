@@ -12,6 +12,9 @@ function spriteURL(rows,pal){
 }
 const MAN_ROWS=['....KKK....','...KKKKK...','...WWWWW...','...WCWCW...','...WWOWW...','...GGWGG...','.GGRRWRRGG.','GGRRWCWRRGG','GGRRWWWRRGG','.DDDWWWDDD.','..WWWWWWW..','.WWWWWWWWW.','..WWWWWWW..'];
 const MAN=spriteURL(MAN_ROWS,{K:'#0d1330',W:'#f4f7ff',C:'#0d1330',O:'#ff8a1f',G:'#a9aab5',R:'#e03a30',D:'#9b2420'});
+const MAN_WAVE_ROWS=['....KKK....','...KKKKK...','...WWWWW...','...WCWCW...','...WWOWW.GG','...GGWGG.GG','.GGRRWRRGG.','GGRRWCWRR..','GGRRWWWRR..','.DDDWWWDDD.','..WWWWWWW..','.WWWWWWWWW.','..WWWWWWW..'];
+const MAN_W=spriteURL(MAN_WAVE_ROWS,{K:'#0d1330',W:'#f4f7ff',C:'#0d1330',O:'#ff8a1f',G:'#a9aab5',R:'#e03a30',D:'#9b2420'});
+new Image().src=MAN_W;
 function mkSprite(url,rows,scale,cls,parent){
   const im=new Image();im.src=url;im.className='sprite '+cls;im.draggable=false;
   im.style.width=rows[0].length*scale+'px';im.style.height=rows.length*scale+'px';
@@ -106,6 +109,7 @@ window.sfx=function(name){
     case 'whoosh':tone(sfxGain,t,200,0.5,'triangle',0.5,900);break;
     case 'boom':noise(t,0.4,0.6);tone(sfxGain,t,220,0.3,'sawtooth',0.4,40);break;
     case 'jingle':seq([1568,1760,1568,1976,1568,1760],0.12,'triangle',0.5,0.09);break;
+    case 'lever':noise(t,0.1,0.5);tone(sfxGain,t,700,0.28,'sawtooth',0.35,140);tone(sfxGain,t+0.3,180,0.08,'square',0.5);break;
     case 'sparkle':seq([1319,1568,2093,1568,2637],0.1,'triangle',0.5,0.08);break;
   }
 };
@@ -162,7 +166,30 @@ man.addEventListener('pointerdown',e=>{
 });
 const heroEl=$('hero');
 if(heroEl)heroEl.addEventListener('pointerdown',()=>{manSay(pick(TOUCH),2.2,0.5);sfx('tick');});
-let mx=rnd(20,innerWidth-80),mdir=1,mt=0;
+let lastGreet='';
+window.resetGreet=()=>{lastGreet='';};
+const nameEl=$('name');
+if(nameEl)nameEl.addEventListener('change',()=>{
+  const n=nameEl.value.trim();if(!n||n===lastGreet)return;lastGreet=n;
+  const N=n.charAt(0).toUpperCase()+n.slice(1);
+  manSay(pick(['Привет, '+N+'!',N+', привет! Дедлайны подождут','О, '+N+'! Ты в списке хороших','Привет, '+N+'! Новый год — новое мероприятие',N+', ты вовремя. Для студкомиссии это редкость','Здравствуй, '+N+'! Я снеговик, я не выгораю']),2.8,0.8);
+  sfx('sparkle');
+});
+let mx=rnd(20,innerWidth-80),mdir=1,mt=0,act=null,actCool=rnd(4,8),dx=0,jy=0,flip=1,curSprite=MAN;
+const ACTS=['jump','wave','spin','shiver','sneeze','snowball','turn','dance'];
+const ACTD={jump:.6,wave:1.6,spin:.8,shiver:1,sneeze:1.5,snowball:.8,turn:.05,dance:1.4};
+function startAct(){
+  const n=ACTS[Math.floor(Math.random()*ACTS.length)];
+  act={n,t:0,d:ACTD[n],did:false};
+  if(n==='wave'||n==='shiver'||n==='sneeze'||n==='snowball'||n==='dance')pause=Math.max(pause,act.d);
+}
+function throwBall(){
+  const r=man.getBoundingClientRect(),dir=mdir,b=document.createElement('div');
+  b.className='burst';b.style.width=b.style.height='8px';b.style.left=(r.left+r.width/2)+'px';b.style.top=(r.top+12)+'px';
+  document.body.appendChild(b);
+  b.animate([{transform:'translate(0,0)'},{transform:'translate('+dir*90+'px,-40px)',offset:0.5},{transform:'translate('+dir*180+'px,18px)'}],{duration:700,easing:'linear'}).onfinish=()=>{
+    const bx=r.left+r.width/2+dir*180,by=r.top+30;b.remove();snowBurst(bx,by);};
+}
 let last=performance.now();
 let layKey='';
 function updLayer(){
@@ -181,11 +208,29 @@ function frame(now){
     f.el.style.transform='translate3d('+(x|0)+'px,'+(f.y|0)+'px,0)';
   }
   mt+=dt;
+  if(!act&&pause<=0&&bubT<=0){actCool-=dt;if(actCool<=0)startAct();}
+  jy=0;dx=0;flip=1;let spr=MAN;
+  if(act){
+    act.t+=dt;const p=Math.min(1,act.t/act.d);
+    switch(act.n){
+      case 'jump':jy=Math.sin(p*Math.PI)*16;break;
+      case 'wave':spr=(Math.floor(act.t/0.22)%2)?MAN:MAN_W;break;
+      case 'spin':flip=(Math.floor(act.t/0.1)%2)?-1:1;break;
+      case 'shiver':dx=(Math.floor(act.t/0.05)%2)?2:-2;break;
+      case 'sneeze':
+        if(!act.did&&act.t>0.7){act.did=true;manSay('Апчхи!',1.2,0.8);const r=man.getBoundingClientRect();snowBurst(r.left+r.width/2,r.top+8);sfx('whoosh');}
+        jy=(act.t>0.6&&act.t<0.8)?5:0;break;
+      case 'snowball':if(!act.did&&act.t>0.25){act.did=true;throwBall();sfx('tick');}break;
+      case 'turn':if(!act.did){act.did=true;mdir=-mdir;}break;
+      case 'dance':flip=(Math.floor(act.t/0.18)%2)?-1:1;jy=Math.abs(Math.sin(act.t*14))*6;break;
+    }
+    if(act.t>=act.d){act=null;actCool=rnd(7,14);}
+  }
+  if(spr!==curSprite){curSprite=spr;man.src=spr;}
   if(pause>0)pause-=dt;else mx+=mdir*24*dt;
   if(mx>innerWidth-48){mdir=-1;}else if(mx<4){mdir=1;}
-  const jy=0;
   const bob=pause>0?0:(Math.floor(mt*5)%2)*3;
-  man.style.transform='translate3d('+(mx|0)+'px,'+(-(bob+jy)|0)+'px,0) scaleX('+(mdir)+')';
+  man.style.transform='translate3d('+((mx+dx)|0)+'px,'+(-(bob+jy)|0)+'px,0) scaleX('+(mdir*flip)+')';
   if(bubT>0){bubT-=dt;
     const bx=Math.min(innerWidth-95,Math.max(95,mx+22));
     bub.style.transform='translate3d('+(bx|0)+'px,'+(-(56+jy)|0)+'px,0) translateX(-50%)';
@@ -194,7 +239,95 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
+// ================= Гирлянда, рамка, затвор =================
+const GAR_MODES=[['chase','БЕГ'],['blink','МИГ'],['twinkle','ИСКРЫ'],['off','ВЫКЛ']];
+let garMode=localStorage.getItem('gar')||'chase',garBoost=null,garT=0;
+if(!GAR_MODES.some(m=>m[0]===garMode))garMode='chase';
+const GCOL=['#ff4a3d','#ffe074','#4ad66d','#4aa8ff'],GDIM=['#4a1a18','#4a4120','#1c4a28','#1a3250'];
+const garlands=[];
+function makeGarland(host){
+  if(!host)return;
+  const cv=document.createElement('canvas');cv.className='garland';host.appendChild(cv);
+  garlands.push({cv,host});
+}
+function litBulb(i){
+  if(garBoost==='count')return true;
+  if(garBoost==='spin')return (i+garT*2)%3===0;
+  switch(garMode){
+    case 'chase':return (i+garT)%4<2;
+    case 'blink':return (i+(garT>>1))%2===0;
+    case 'twinkle':return ((((i+1)*73856093)^((garT>>1)*19349663))>>>0)%2===0;
+    default:return false;
+  }
+}
+function drawGarland(g){
+  const gw=Math.max(8,Math.ceil(g.host.clientWidth/4)),gh=9;
+  if(g.cv.width!==gw||g.cv.height!==gh){g.cv.width=gw;g.cv.height=gh;}
+  const x=g.cv.getContext('2d');x.clearRect(0,0,gw,gh);
+  const seg=28,step=7,wy=p=>1+Math.round(1.5*(1-Math.cos(2*Math.PI*p/seg)));
+  x.fillStyle='#1e4d36';
+  for(let p=0;p<gw;p++)x.fillRect(p,wy(p),1,1);
+  for(let i=0,p=3;p<gw-2;i++,p+=step){
+    const y0=wy(p);
+    x.fillStyle='#0d1330';x.fillRect(p,y0+1,2,1);
+    const on=litBulb(i),ci=(i+(garBoost==='spin'?garT:0))%4;
+    x.fillStyle=garBoost==='count'?((garT%2)?'#fff2a8':'#ff4a3d'):(on?GCOL[ci]:GDIM[ci]);
+    x.fillRect(p,y0+2,2,3);
+    if(on&&garBoost!=='count'){x.fillStyle='#ffffff';x.fillRect(p,y0+2,1,1);}
+  }
+}
+makeGarland($('heroBox'));makeGarland($('camBox'));
+setInterval(()=>{if(document.hidden)return;garT++;garlands.forEach(drawGarland);},140);
+window.garland={boost:m=>{garBoost=m;}};
+function updGarBtn(){const b=$('btnGar'),m=GAR_MODES.find(x=>x[0]===garMode);if(b&&m)b.textContent='ГИРЛЯНДА: '+m[1];}
+updGarBtn();
+if($('btnGar'))$('btnGar').addEventListener('click',e=>{
+  e.stopPropagation();
+  const i=GAR_MODES.findIndex(x=>x[0]===garMode);garMode=GAR_MODES[(i+1)%GAR_MODES.length][0];
+  localStorage.setItem('gar',garMode);updGarBtn();sfx('tick');
+});
+// новогодняя рамка камеры (только на экране, в фото не попадает)
+const camFrame=document.createElement('canvas');camFrame.className='camframe';$('camBox').appendChild(camFrame);
+function drawFrame(){
+  const host=$('camBox'),G=4,gw=Math.ceil(host.clientWidth/G),gh=Math.ceil(host.clientHeight/G);
+  if(gw<20||gh<20)return;
+  camFrame.width=gw;camFrame.height=gh;
+  const x=camFrame.getContext('2d');x.clearRect(0,0,gw,gh);
+  const cc=(i,r)=>(((i>>1)+r)%2===0)?'#c8312b':'#f4f7ff';
+  for(let i=0;i<gw;i++)for(let r=0;r<2;r++){x.fillStyle=cc(i,r);x.fillRect(i,r,1,1);x.fillStyle=cc(i,r+1);x.fillRect(i,gh-1-r,1,1);}
+  for(let j=2;j<gh-2;j++)for(let r=0;r<2;r++){x.fillStyle=cc(j,r);x.fillRect(r,j,1,1);x.fillStyle=cc(j,r+1);x.fillRect(gw-1-r,j,1,1);}
+  x.fillStyle='#ffe074';x.fillRect(2,2,gw-4,1);x.fillRect(2,gh-3,gw-4,1);x.fillRect(2,2,1,gh-4);x.fillRect(gw-3,2,1,gh-4);
+  const SF=['...#...','#..#..#','.#.#.#.','..###..','.#.#.#.','#..#..#','...#...'];
+  const corner=(cx,cy)=>{x.fillStyle='#1a2457';x.fillRect(cx-1,cy-1,9,9);x.fillStyle='#f4f7ff';SF.forEach((r,ry)=>{for(let rx=0;rx<7;rx++)if(r[rx]==='#')x.fillRect(cx+rx,cy+ry,1,1);});};
+  corner(1,1);corner(gw-8,1);corner(1,gh-8);corner(gw-8,gh-8);
+}
+if(window.ResizeObserver)new ResizeObserver(drawFrame).observe($('camBox'));
+addEventListener('resize',drawFrame);setTimeout(drawFrame,300);drawFrame();
+window.fxShot=()=>{const c=$('camBox');c.classList.remove('shot');void c.offsetWidth;c.classList.add('shot');setTimeout(()=>c.classList.remove('shot'),900);};
+
 // ================= Кнопка настроек =================
 const det=document.querySelector('details.px-box');
 $('btnSettings').onclick=()=>{det.open=!det.open;if(det.open)det.scrollIntoView({behavior:'smooth',block:'start'});};
+
+// ================= Режим будки =================
+let kiosk=localStorage.getItem('kiosk')==='1';
+function applyKiosk(){document.body.classList.toggle('kiosk',kiosk);if(kiosk)det.open=false;}
+const NOPE=['Не трогай!','Это для организаторов','Ай! Режим будки!','Лапки прочь от настроек','Не нажимай, я всё вижу','Тут тебе не настройки, а Новый год'];
+document.addEventListener('click',e=>{
+  if(!kiosk)return;
+  const b=e.target&&e.target.closest?e.target.closest('#btnPrinter,#btnFlip,#btnSettings'):null;
+  if(b){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();manSay(pick(NOPE),2.2,0.8);sfx('tick');}
+},true);
+if($('btnKiosk'))$('btnKiosk').addEventListener('click',()=>{
+  kiosk=true;localStorage.setItem('kiosk','1');applyKiosk();window.scrollTo(0,0);manSay('Режим будки включён!',2.6,1);sfx('fanfare');
+});
+{
+  const lg=$('h1logo');let tm=null;
+  if(lg){
+    lg.addEventListener('pointerdown',()=>{if(!kiosk)return;clearTimeout(tm);tm=setTimeout(()=>{kiosk=false;localStorage.setItem('kiosk','0');applyKiosk();manSay('Режим будки выключен',2.4,1);sfx('fanfare');},3000);});
+    ['pointerup','pointerleave','pointercancel'].forEach(ev=>lg.addEventListener(ev,()=>clearTimeout(tm)));
+    lg.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+}
+applyKiosk();
 })();
