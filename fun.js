@@ -10,12 +10,8 @@ function spriteURL(rows,pal){
   rows.forEach((r,y)=>{for(let i=0;i<r.length;i++){const k=r[i];if(pal[k]){x.fillStyle=pal[k];x.fillRect(i,y,1,1);}}});
   return c.toDataURL();
 }
-const SANTA_ROWS=['...RRRR....','..RRRRRR...','.WWWWWWWWW.','..WSSSSSW..','..WSKSKSW..','..WWWWWWW..','...WWWWW...','.RRRRRRRRR.','SRRRRRRRRRS','SRRRRRRRRRS','.KKKGGGKKK.','.RRRRRRRRR.','.RRR...RRR.','.KKK...KKK.'];
-const TREE_ROWS=['.....Y.....','....GGG....','...GGRGG...','..GGGGGGG..','..GGYGGGG..','.GGGGGGGGG.','..GGGGGRG..','.GGRGGGGGG.','GGGGGGGGGGG','.....BB....','.....BB....'];
-const MAN_ROWS=['...KKK...','..KKKKK..','..WWWWW..','..WCWCW..','..WWOWW..','..RRRRR..','..WWWWW..','BWWWCWWWB','.WWWWWWW.','WWWWCWWWW','WWWWWWWWW','.WWWWWWW.'];
-const SANTA=spriteURL(SANTA_ROWS,{R:'#c8312b',W:'#f4f7ff',S:'#f0c8a0',K:'#0d1330',G:'#ffe074'});
-const TREE=spriteURL(TREE_ROWS,{G:'#2e9e57',Y:'#ffe074',R:'#c8312b',B:'#6b4a2b'});
-const MAN=spriteURL(MAN_ROWS,{K:'#0d1330',W:'#f4f7ff',C:'#0d1330',O:'#ff8a1f',R:'#c8312b',B:'#6b4a2b'});
+const MAN_ROWS=['...KKK...','..KKKKK..','..WWWWW..','..WCWCW..','..WWOWW..','..GGGGG..','.GRRRRRG.','GGRRWRRGG','GGRRRRRGG','.DDDDDDD.','.WWWWWWW.','WWWWWWWWW','.WWWWWWW.'];
+const MAN=spriteURL(MAN_ROWS,{K:'#0d1330',W:'#f4f7ff',C:'#0d1330',O:'#ff8a1f',G:'#a9aab5',R:'#e03a30',D:'#9b2420'});
 function mkSprite(url,rows,scale,cls,parent){
   const im=new Image();im.src=url;im.className='sprite '+cls;im.draggable=false;
   im.style.width=rows[0].length*scale+'px';im.style.height=rows.length*scale+'px';
@@ -91,7 +87,7 @@ for(let i=0;i<46;i++){
 const man=mkSprite(MAN,MAN_ROWS,4,'snowman');
 const bub=document.createElement('div');bub.className='bubble';bub.style.display='none';document.body.appendChild(bub);
 let pause=0,bubT=0;
-const PHRASES=['С НОВЫМ ГОДОМ!','Я ИЗ H2O, А ТЫ?','ЭНТРОПИЯ РАСТЁТ, Я ТАЮ','ФИЗФАК — ТОП!','ЖДУ ТВОЙ ЧЕК!','ПЕРИОД ПОЛУРАСПАДА: ДО ВЕСНЫ','НЕ КОРМИТЕ ТЕПЛОМ!','ЗА МГУ!','УРА, КАНИКУЛЫ!'];
+const PHRASES=['А снеговики выгорают?','Ура, на каникулах нет БДНС!','Новый год — новое мероприятие','Согласование как снег: копится долго, тает мгновенно','Мороз −15, а чат всё горит','Мне нужен ещё один волонтёр. Я без рук','Партнёр ответил! …Это был снегирь','Каникулы — это когда в чате тишина','Дедлайн приближается быстрее, чем Новый год','Кто опять забыл бейджи?','Техники, где мой микрофон?','Утверждено без «а можно поярче»','Я не таю, я перераспределяю энергию','Ячейка сама не увезётся. Я проверял'];
 function snowBurst(x,y){
   for(let i=0;i<14;i++){
     const p=document.createElement('div'),s=Math.random()<0.5?4:8;
@@ -131,83 +127,6 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
-// ================= Салют =================
-const fx=$('fx'),fctx=fx.getContext('2d');
-let FW=0,FH=0,rockets=[],parts=[],pending=0,fxRun=false,fxLast=0;
-function fxResize(){FW=fx.width=innerWidth;FH=fx.height=innerHeight;}
-fxResize();addEventListener('resize',fxResize);
-const COLORS=['#ffe074','#c8312b','#f4f7ff','#6fd3ff','#7dff9a','#ff8ad8'];
-const P=6;
-function launch(){
-  rockets.push({x:FW*rnd(0.12,0.88),y:FH,ty:FH*rnd(0.12,0.45),vy:-FH*0.8,c:COLORS[Math.floor(Math.random()*COLORS.length)]});
-  sfx('whoosh');
-}
-function burst(x,y,c){
-  const n=44;sfx('boom');
-  for(let i=0;i<n;i++){
-    const a=i/n*Math.PI*2+rnd(-0.1,0.1),sp=rnd(70,170);
-    parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:rnd(0.9,1.5),c:Math.random()<0.7?c:COLORS[Math.floor(Math.random()*COLORS.length)]});
-  }
-}
-function fxFrame(now){
-  const dt=Math.min(0.05,(now-fxLast)/1000);fxLast=now;
-  fctx.clearRect(0,0,FW,FH);
-  for(const r of rockets){
-    r.y+=r.vy*dt;fctx.fillStyle=r.c;
-    for(let k=0;k<4;k++){fctx.fillRect(Math.round(r.x/P)*P,Math.round((r.y+k*P)/P)*P,P,P);}
-    if(r.y<=r.ty){r.dead=true;burst(r.x,r.y,r.c);}
-  }
-  rockets=rockets.filter(r=>!r.dead);
-  for(const p of parts){
-    p.vy+=140*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
-    if(p.life>0){fctx.globalAlpha=Math.min(1,p.life*2);fctx.fillStyle=p.c;fctx.fillRect(Math.round(p.x/P)*P,Math.round(p.y/P)*P,P,P);}
-  }
-  fctx.globalAlpha=1;parts=parts.filter(p=>p.life>0);
-  if(rockets.length||parts.length||pending>0)requestAnimationFrame(fxFrame);
-  else{fxRun=false;fctx.clearRect(0,0,FW,FH);}
-}
-function fireworks(){
-  sfx('fanfare');
-  for(let k=0;k<9;k++){pending++;setTimeout(()=>{pending--;launch();},k*380+rnd(0,160));}
-  if(!fxRun){fxRun=true;fxLast=performance.now();requestAnimationFrame(fxFrame);}
-}
-
-// ================= Дед Мороз / ёлка =================
-function runSanta(){
-  const box=$('heroBox');
-  const im=mkSprite(SANTA,SANTA_ROWS,5,'hs',box);
-  im.style.bottom='2px';im.style.left='0';
-  im.style.setProperty('--w',(box.clientWidth+20)+'px');
-  im.style.animation='santa 5s linear forwards';
-  im.addEventListener('animationend',()=>im.remove());sfx('jingle');
-  const iv=setInterval(()=>{if(!im.isConnected)clearInterval(iv);else sfx('jingle');},1600);
-}
-function popTree(){
-  const box=$('heroBox');
-  const im=mkSprite(TREE,TREE_ROWS,7,'hs',box);
-  im.style.bottom='0';im.style.left=rnd(8,Math.max(20,box.clientWidth-90))+'px';
-  im.style.animation='treepop 3.2s steps(8) forwards';
-  im.addEventListener('animationend',()=>im.remove());sfx('sparkle');
-}
-
-// ================= Жесты на ГЗ =================
-const hero=$('hero');let taps=[],pressT=null,longDone=false,downAt=0;
-hero.addEventListener('contextmenu',e=>e.preventDefault());
-hero.addEventListener('dragstart',e=>e.preventDefault());
-hero.addEventListener('pointerdown',()=>{
-  longDone=false;downAt=Date.now();
-  pressT=setTimeout(()=>{longDone=true;(Math.random()<0.5?runSanta:popTree)();},650);
-});
-const cancelPress=()=>{clearTimeout(pressT);};
-hero.addEventListener('pointerup',()=>{
-  cancelPress();if(longDone)return;
-  const now=Date.now();taps=taps.filter(t=>now-t<800);taps.push(now);
-  if(taps.length>=3){taps=[];fireworks();}
-});
-hero.addEventListener('pointerleave',cancelPress);
-hero.addEventListener('pointercancel',cancelPress);
-
-window.fireworks=fireworks;
 // ================= Кнопка настроек =================
 const det=document.querySelector('details.px-box');
 $('btnSettings').onclick=()=>{det.open=!det.open;if(det.open)det.scrollIntoView({behavior:'smooth',block:'start'});};

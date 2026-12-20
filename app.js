@@ -101,7 +101,7 @@ function render(){
   const photo=lastPhoto,title=$('title').value,org=$('org').value,name=$('name').value.trim();
   const text=parts?compose(name,parts.ev,parts.en):null;
   const cv=$('preview'),ctx=cv.getContext('2d');
-  const M=12,pw=W-2*M,ph=Math.round(pw*0.75),SANS='Arial Black, Arial, Helvetica, sans-serif';
+  const M=12,pw=W-2*M,ph=Math.round(pw*2/3),SANS='Arial Black, Arial, Helvetica, sans-serif';
   cv.height=1600;ctx.fillStyle='#fff';ctx.fillRect(0,0,W,1600);ctx.textAlign='center';
   const bold=(t,x,y,col)=>{ctx.fillStyle=col||'#000';ctx.strokeStyle=col||'#000';ctx.lineWidth=1.2;ctx.strokeText(t,x,y);ctx.fillText(t,x,y);};
   const line=y=>{ctx.save();ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.beginPath();ctx.moveTo(M,y);ctx.lineTo(W-M,y);ctx.stroke();ctx.restore();};
