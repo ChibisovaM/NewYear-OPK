@@ -84,8 +84,9 @@ for(let i=0;i<46;i++){
   snowEl.appendChild(el);
   flakes.push({el,sz,x:rnd(0,innerWidth),y:rnd(0,innerHeight),vy:rnd(35,90),ph:rnd(0,6),amp:rnd(8,22)});
 }
-const man=mkSprite(MAN,MAN_ROWS,4,'snowman');
-const bub=document.createElement('div');bub.className='bubble';bub.style.display='none';document.body.appendChild(bub);
+const fl=$('fixlayer');
+const man=mkSprite(MAN,MAN_ROWS,4,'snowman',fl);
+const bub=document.createElement('div');bub.className='bubble';bub.style.display='none';fl.appendChild(bub);
 let pause=0,bubT=0;
 const PHRASES=['А снеговики выгорают?','Ура, на каникулах нет БДНС!','Новый год — новое мероприятие','Согласование как снег: копится долго, тает мгновенно','Мороз −15, а чат всё горит','Мне нужен ещё один волонтёр. Я без рук','Партнёр ответил! …Это был снегирь','Каникулы — это когда в чате тишина','Дедлайн приближается быстрее, чем Новый год','Кто опять забыл бейджи?','Техники, где мой микрофон?','Утверждено без «а можно поярче»','Я не таю, я перераспределяю энергию','Ячейка сама не увезётся. Я проверял'];
 function snowBurst(x,y){
@@ -121,7 +122,16 @@ const heroEl=$('hero');
 if(heroEl)heroEl.addEventListener('pointerdown',()=>{manSay(pick(TOUCH),2.2,0.5);sfx('tick');});
 let mx=rnd(20,innerWidth-80),mdir=1,mt=0;
 let last=performance.now();
+let layKey='';
+function updLayer(){
+  const v=window.visualViewport;if(!v)return;
+  const s=v.scale||1,k=[v.width,v.height,v.offsetLeft,v.offsetTop,s].join('|');
+  if(k===layKey)return;layKey=k;
+  fl.style.width=(v.width*s)+'px';fl.style.height=(v.height*s)+'px';
+  fl.style.transform='translate('+v.offsetLeft+'px,'+v.offsetTop+'px) scale('+(1/s)+')';
+}
 function frame(now){
+  updLayer();
   const dt=Math.min(0.05,(now-last)/1000);last=now;
   for(const f of flakes){
     f.y+=f.vy*dt;f.ph+=dt;const x=f.x+Math.sin(f.ph)*f.amp;
