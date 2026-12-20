@@ -7,10 +7,10 @@ body{margin:0;overflow-x:hidden;overflow-y:auto;font-family:'Press Start 2P','Co
 #snow i{position:absolute;top:0;left:0;background:#fff;will-change:transform}
 .hidden{display:none!important}
 
-.app{display:flex;justify-content:center;gap:14px;height:calc(100vh - 44px);height:calc(100dvh - 44px);padding:10px;max-width:1600px;margin:0 auto}
+.app{display:flex;justify-content:center;gap:14px;height:calc(100vh - 24px);height:calc(100dvh - 24px);height:calc(var(--H,100dvh) - 24px);padding:10px;max-width:1600px;margin:0 auto}
 .colA{flex:1 1 260px;min-width:230px;max-width:480px;display:flex;flex-direction:column;gap:8px;min-height:0}
 .colB{flex:0 0 auto;display:flex;align-items:center;justify-content:center}
-.camstack{width:min(calc(100vw - 300px),calc((100vh - 285px)*1.5));width:min(calc(100vw - 300px),calc((100dvh - 285px)*1.5));display:flex;flex-direction:column;gap:8px}
+.camstack{width:min(calc(100vw - 300px),calc((100vh - 270px)*1.5));width:min(calc(100vw - 300px),calc((100dvh - 270px)*1.5));width:min(calc(100vw - 300px),calc((var(--H,100dvh) - 270px)*1.5));display:flex;flex-direction:column;gap:8px}
 
 header{position:relative;text-align:center;background:var(--navy);border:4px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding-bottom:8px}
 .herobox{position:relative;overflow:hidden;border-bottom:5px solid var(--ink)}
@@ -53,7 +53,7 @@ details.px-box>summary{list-style:none;text-align:center;font-size:9px;margin-bo
 details.px-box>summary::-webkit-details-marker{display:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
 label{display:flex;flex-direction:column;gap:4px;font-size:8px}
-label input,label select{font-family:'Courier New',monospace;font-size:15px;padding:8px;border:3px solid var(--ink);border-radius:0;background:#fff;color:var(--ink)}
+label input,label select{font-family:'Courier New',monospace;font-size:16px;padding:8px;border:3px solid var(--ink);border-radius:0;background:#fff;color:var(--ink)}
 label.file{background:var(--snow);border:3px solid var(--ink);padding:10px;cursor:pointer}label.file input{display:none}
 #log{font-family:'Courier New',monospace;font-size:11px;color:var(--green);max-height:200px;overflow:auto;white-space:pre-wrap;margin:10px 0 0}
 
@@ -63,7 +63,7 @@ label.file{background:var(--snow);border:3px solid var(--ink);padding:10px;curso
 .burst{position:fixed;background:#fff;pointer-events:none;z-index:8}
 
 @media (orientation:portrait){
-  body{overflow:auto}.app{flex-direction:column;height:auto;padding-bottom:54px}.colA{flex:none}.mini{min-height:320px}
+  body{overflow:auto}.app{flex-direction:column;height:auto;padding-bottom:34px}.colA{flex:none}.mini{min-height:320px}
   .camstack{width:100%}
 }
 
@@ -100,8 +100,8 @@ label.file{background:var(--snow);border:3px solid var(--ink);padding:10px;curso
 .tray{margin:6px auto 0;width:52%;height:10px;background:#05081a;border:3px solid var(--ink);box-shadow:inset 0 3px 0 #000,0 0 0 3px #b8962e,0 3px 0 3px var(--ink)}
 .controls{display:flex;gap:8px;align-items:stretch}
 .controls .namerow{flex:0 0 46%;min-width:0}
-.controls input.px{font-size:9px;padding:9px 4px}
-input.px::placeholder{font-size:9px}
+.controls input.px{font-size:16px;padding:6px 4px}
+input.px::placeholder{font-size:10px}
 input.px.need{border-color:var(--red);background:#ffe3e0;animation:shake .4s steps(4)}
 input.px.need::placeholder{color:var(--red)}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
