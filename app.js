@@ -57,7 +57,7 @@ function canvasToBits(cv){
 }
 async function printCanvas(cv){
   if(!writeCh)throw new Error('Принтер не подключён');
-  const rows=canvasToBits(cv),en=+$('energy').value,sp=+$('speed').value,feed=+$('feed').value;
+  const rows=canvasToBits(cv),en=+$('energy').value,sp=+$('speed').value,feed=+$('feedLines').value;
   const out=[];
   out.push(pkt(CMD.quality,[0x32]));
   out.push(pkt(CMD.lattice,LAT_START));
@@ -235,7 +235,7 @@ function render(){
   }else{
     mono('Спасибо! Приходите ещё',W/2,y+12,12,'center');y+=18;
   }
-  const H=Math.min(1600,y+2),img=ctx.getImageData(0,0,W,H);cv.height=H;ctx.putImageData(img,0,0);
+  const H=Math.min(1600,y+8),img=ctx.getImageData(0,0,W,H);cv.height=H;ctx.putImageData(img,0,0);
   const id=ctx.getImageData(0,0,W,H),dd=id.data;
   for(let i=0;i<dd.length;i+=4){const v=dd[i]<200?0:255;dd[i]=dd[i+1]=dd[i+2]=v;}
   ctx.putImageData(id,0,0);
@@ -427,13 +427,18 @@ async function runSlots(fromLever){
     let rerolls=0,first=true;
     for(;;){
       const th=choice(WISH.themes),ev=choice(th.events);
-      let en;do{en=choice(WISH.endings);}while(en===lastEnding&&WISH.endings.length>1);lastEnding=en;
+      let en,tries=0;
+      do{
+        const own=th.jokes||[];
+        en=(own.length&&Math.random()<0.5)?choice(own):choice(WISH.common);
+      }while(en===lastEnding&&++tries<20);
+      lastEnding=en;
       showView('slots');resetReels();$('slot').classList.remove('pull');void $('slot').offsetWidth;
       if(!(first&&fromLever===true))$('slot').classList.add('pull');
       await Promise.all([
         spinReel($('r1'),WISH.themes.map(t=>t.name),th.name,1500),
         spinReel($('r2'),WISH.themes.flatMap(t=>t.events),ev,2500),
-        spinReel($('r3'),WISH.endings,en,3500)
+        spinReel($('r3'),WISH.common.concat(WISH.themes.flatMap(t=>t.jokes||[])),en,3500)
       ]);
       parts={ev,en};render();
       window.sfx&&sfx('fanfare');
