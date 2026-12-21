@@ -175,7 +175,7 @@ function render(){
   const dateS=p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2)+' '+p2(d.getHours())+':'+p2(d.getMinutes());
   const rn='ЧЕК №'+String(rcNext()).padStart(4,'0');
   const TS=3,TW=9*TS,TH=TREEBMP.length*TS,LW=LOGOBMP[0].length,LH=LOGOBMP.length;
-  let y=8;
+  let y=8,tkW=2;
   // ---- шапка
   if(st==='classic'){
     bmp(TREEBMP,M,y,TS);bmp(LOGOBMP,W-M-LW,y,1);
@@ -188,7 +188,7 @@ function render(){
   }else if(st==='pixel'){
     bmp(TREEBMP,M,y,TS);bmp(LOGOBMP,W-M-LW,y,1);
     const hh=Math.max(TH,LH),tav=W-2*M-2*Math.max(TW,LW)-16,tk=Math.max(0.75,Math.min(2,tav/(Math.max(1,title.length)*8)));
-    px(title,W/2,y+Math.round((hh-8*tk)/2),tk,'center');
+    tkW=tk;px(title,W/2,y+Math.round((hh-8*tk)/2),tk,'center');
     y+=hh+4;
     const ok=pxFit(org,W/2,y+2,1.5,W-2*M,'center');y+=Math.round(8*ok)+10;
     line(y);y+=10;
@@ -212,8 +212,8 @@ function render(){
   // ---- пожелание
   if(st==='pixel'){
     const src=text||'Здесь появится пожелание от студкомиссии';
-    let kk=2,lines=[],gap=8;
-    for(const cand of [2,1.5,1]){kk=cand;gap=Math.round(cand*4);lines=wrapChars(src,Math.floor((W-2*M)/(8*cand)));if(lines.length*(8*cand+gap)<=300)break;}
+    let kk=tkW,lines=[],gap=Math.round(tkW*4);
+    for(let cand=tkW;cand>=1;cand=Math.round((cand-0.1)*10)/10){kk=cand;gap=Math.round(cand*4);lines=wrapChars(src,Math.floor((W-2*M)/(8*cand)));if(lines.length*(8*cand+gap)<=330)break;}
     for(const l of lines){px(l,W/2,y,kk,'center');y+=Math.round(8*kk)+gap;}
   }else if(text){
     let fs=21,lines=[];
@@ -230,8 +230,8 @@ function render(){
     rowTxt('ИТОГО:','1 ПОЖЕЛАНИЕ',16,y+14,' ');y+=24;
     mono('Спасибо! Приходите ещё',W/2,y+16,16,'center');y+=22;
   }else if(st==='pixel'){
-    rowPx('ИТОГО:','1 ПОЖЕЛАНИЕ',2,y);y+=24;
-    pxFit('Спасибо! Приходите ещё',W/2,y,2,W-2*M,'center');y+=20;
+    rowPx('ИТОГО:','1 ПОЖЕЛАНИЕ',1.5,y);y+=20;
+    pxFit('Спасибо! Приходите ещё',W/2,y,1.5,W-2*M,'center');y+=16;
   }else{
     mono('Спасибо! Приходите ещё',W/2,y+12,12,'center');y+=18;
   }
@@ -242,6 +242,48 @@ function render(){
 }
 ['title','org','name','contrast','bright'].forEach(i=>$(i).addEventListener('input',render));
 
+// ---------- Ёлка вечера ----------
+const TREE_W=59,TREE_H=68;
+const TREE_CELLS=(()=>{const cells=[];[[6,20,2,14],[18,34,6,20],[32,50,10,27]].forEach(([r0,r1,h0,h1])=>{for(let r=r0;r<=r1;r++){const hw=Math.round(h0+(h1-h0)*(r-r0)/(r1-r0));for(let x=29-hw;x<=29+hw;x++)cells.push([x,r]);}});return cells;})();
+const TREE_SET=new Set(TREE_CELLS.map(c=>c[0]+','+c[1]));
+const TREE_ORN=(()=>{
+  let s=7;const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
+  const shuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
+  const has=(x,y)=>TREE_SET.has(x+','+y);
+  const big=[],small=[];
+  const candB=shuffle(TREE_CELLS.filter(([x,y])=>has(x+1,y)&&has(x,y+1)&&has(x+1,y+1)&&has(x-1,y)&&has(x+2,y)));
+  for(const c of candB){if(big.every(o=>Math.max(Math.abs(o[0]-c[0]),Math.abs(o[1]-c[1]))>=3))big.push([c[0],c[1],2]);}
+  const near=(c,list,d)=>list.some(o=>c[0]>=o[0]-d&&c[0]<=o[0]+o[2]-1+d&&c[1]>=o[1]-d&&c[1]<=o[1]+o[2]-1+d);
+  const candS=shuffle(TREE_CELLS.filter(([x,y])=>has(x-1,y)&&has(x+1,y)&&has(x,y-1)&&has(x,y+1)));
+  for(const c of candS){if(!near(c,big,1)&&!near(c,small,1))small.push([c[0],c[1],1]);}
+  return big.concat(small);
+})();
+const ORN_COL=['#ff4a3d','#ffe074','#4aa8ff','#ffffff','#b36bff','#ff9a3d'];
+let treeN=+localStorage.getItem('treeN')||0;
+function drawTree(flashIdx,flashOn){
+  const cv=$('tree');if(!cv)return;
+  const x=cv.getContext('2d');x.clearRect(0,0,TREE_W,TREE_H);
+  TREE_CELLS.forEach(([cx,cy])=>{
+    const edge=!TREE_SET.has((cx-1)+','+cy)||!TREE_SET.has((cx+1)+','+cy);
+    x.fillStyle=edge?'#14543a':(((cx+cy)%5===0)?'#2a9a5a':'#1e7a46');x.fillRect(cx,cy,1,1);
+  });
+  x.fillStyle='#6b4a2a';x.fillRect(25,51,9,8);x.fillStyle='#4a3219';x.fillRect(25,51,2,8);
+  x.fillStyle='#ffe074';x.fillRect(28,0,3,6);x.fillRect(26,2,7,2);x.fillStyle='#ffffff';x.fillRect(29,2,1,2);
+  x.fillStyle='#f4f7ff';x.fillRect(2,59,55,4);x.fillStyle='#c9d6ee';x.fillRect(2,63,55,2);
+  const n=Math.min(treeN,TREE_ORN.length);
+  for(let i=0;i<n;i++){
+    const [ox,oy,sz]=TREE_ORN[i];
+    x.fillStyle=(i===flashIdx&&flashOn)?'#ffffff':ORN_COL[i%ORN_COL.length];x.fillRect(ox,oy,sz,sz);
+    if(sz===2){x.fillStyle='#ffffff';x.fillRect(ox,oy,1,1);}
+  }
+  const inf=$('treeInfo');if(inf)inf.textContent='НА ЁЛКЕ: '+treeN+(treeN>=TREE_ORN.length?' ★ ПОЛНАЯ':'');
+}
+function addBall(){
+  treeN++;localStorage.setItem('treeN',String(treeN));
+  const idx=Math.min(treeN,TREE_ORN.length)-1;let k=0;
+  const iv=setInterval(()=>{drawTree(idx,k%2===0);if(++k>=8){clearInterval(iv);drawTree();}},140);
+}
+
 // ---------- Очередь печати, статистика, лента ----------
 const lsGet=(k,dflt)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?dflt:v;}catch(e){return dflt;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){log('память переполнена: '+k);}};
@@ -250,7 +292,7 @@ let stats=Object.assign({printed:0,wishes:0,themes:{},endings:{},events:{}},lsGe
 let phase='cam',idleT=null;
 function updQueueUI(){const n=queue.length,q=$('qpill');if(q){q.textContent='в очереди: '+n;q.classList.toggle('hidden',!n);}const qi=$('qinfo');if(qi)qi.textContent='Очередь печати: '+n;}
 function saveQueue(){lsSet('pq',queue);updQueueUI();}
-function enqueue(cv){queue.push({url:cv.toDataURL('image/png')});if(queue.length>15)queue.shift();saveQueue();}
+function enqueue(cv,count){queue.push({url:cv.toDataURL('image/png'),count:!!count});if(queue.length>15)queue.shift();saveQueue();}
 function urlToCanvas(url){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);res(c);};im.onerror=rej;im.src=url;});}
 async function flushQueue(){
   if(flushing||printing||busy||!writeCh||!queue.length)return;
@@ -259,6 +301,7 @@ async function flushQueue(){
     while(queue.length&&writeCh&&!printing){
       const cv=await urlToCanvas(queue[0].url);
       await printCanvas(cv);
+      if(queue[0].count)addBall();
       queue.shift();saveQueue();stats.printed++;saveStats();n++;
       await sleep(1500);
     }
@@ -364,32 +407,49 @@ function spinReel(el,pool,final,dur){
     })();
   });
 }
+const MAX_REROLL=1;
+function rerollWindow(sec){
+  return new Promise(res=>{
+    let left=sec,done=false,iv=null;
+    const finish=v=>{if(done)return;done=true;clearInterval(iv);setActions([]);res(v);};
+    setActions([['ПЕРЕКРУТИТЬ ('+left+')',()=>finish(true)]]);
+    const btn=$('actions').firstChild;
+    iv=setInterval(()=>{left--;if(left<=0)finish(false);else if(btn)btn.textContent='ПЕРЕКРУТИТЬ ('+left+')';},1000);
+  });
+}
 async function runSlots(fromLever){
   if(busy)return;busy=true;setActions([]);setPhase('slots');
-  window.garland&&garland.boost('spin');
+  window.garland&&garland.boost('spin');window.blizzard&&blizzard(true);
   if(fromLever!==true&&window.sfx)sfx('lever');
   let ok=false;
   try{
     if(!writeCh){if(device)await tryReconnect();else{try{await connectPrinter();}catch(e){log('принтер: '+errText(e));}}}
-    const th=choice(WISH.themes),ev=choice(th.events);
-    let en;do{en=choice(WISH.endings);}while(en===lastEnding&&WISH.endings.length>1);lastEnding=en;
-    showView('slots');resetReels();$('slot').classList.remove('pull');void $('slot').offsetWidth;
-    if(fromLever!==true)$('slot').classList.add('pull');
-    await Promise.all([
-      spinReel($('r1'),WISH.themes.map(t=>t.name),th.name,1500),
-      spinReel($('r2'),WISH.themes.flatMap(t=>t.events),ev,2500),
-      spinReel($('r3'),WISH.endings,en,3500)
-    ]);
-    parts={ev,en};render();
-    bump(stats.themes,th.name);bump(stats.endings,en);bump(stats.events,ev);stats.wishes++;saveStats();
-    window.sfx&&sfx('fanfare');
-    window.manReact&&manReact(th.name);
-    await sleep(900);
+    let rerolls=0,first=true;
+    for(;;){
+      const th=choice(WISH.themes),ev=choice(th.events);
+      let en;do{en=choice(WISH.endings);}while(en===lastEnding&&WISH.endings.length>1);lastEnding=en;
+      showView('slots');resetReels();$('slot').classList.remove('pull');void $('slot').offsetWidth;
+      if(!(first&&fromLever===true))$('slot').classList.add('pull');
+      await Promise.all([
+        spinReel($('r1'),WISH.themes.map(t=>t.name),th.name,1500),
+        spinReel($('r2'),WISH.themes.flatMap(t=>t.events),ev,2500),
+        spinReel($('r3'),WISH.endings,en,3500)
+      ]);
+      parts={ev,en};render();
+      window.sfx&&sfx('fanfare');
+      window.manReact&&manReact(th.name);
+      window.blizzard&&blizzard(false);
+      if(rerolls<MAX_REROLL){
+        if(await rerollWindow(3)){rerolls++;first=false;window.blizzard&&blizzard(true);continue;}
+      }else{await sleep(900);}
+      bump(stats.themes,th.name);bump(stats.endings,en);bump(stats.events,ev);stats.wishes++;saveStats();
+      break;
+    }
     ok=true;
   }catch(e){
     log('ОШИБКА '+errText(e));alert('Ошибка: '+errText(e));
   }finally{
-    busy=false;window.garland&&garland.boost(null);
+    busy=false;window.garland&&garland.boost(null);window.blizzard&&blizzard(false);
   }
   if(ok){await printNow();}
   else{showView('review');setPhase('review');setActions([['ОК, КРУТИМ!',runSlots],['ПЕРЕСНЯТЬ',toCam]]);}
@@ -405,8 +465,8 @@ async function printNow(){
     if(!writeCh&&device)await tryReconnect();
     if(writeCh){await printCanvas(cv);ok=true;}
   }catch(e){log('ОШИБКА печати '+errText(e));writeCh=null;setStatus('отключён',false);}
-  if(ok){window.sfx&&sfx('done');stats.printed++;saveStats();}
-  else{enqueue(cv);window.sfx&&sfx('tick');window.manSay&&manSay('Принтер не отвечает. Чек в очереди!',3.2,1);}
+  if(ok){window.sfx&&sfx('done');stats.printed++;saveStats();window.fxReceipt&&fxReceipt(cv);if(parts&&!parts.tree){parts.tree=true;addBall();}}
+  else{let cnt=false;if(parts&&!parts.tree){parts.tree=true;cnt=true;}enqueue(cv,cnt);window.sfx&&sfx('tick');window.manSay&&manSay('Принтер не отвечает. Чек в очереди!',3.2,1);}
   if(!parts||!parts.fed){if(parts)parts.fed=true;addFeed(cv);}
   printing=false;busy=false;setPhase('done');
   setActions([['СЛЕДУЮЩИЙ ГОСТЬ',nextGuest],['ПЕЧАТЬ ЕЩЁ РАЗ',printNow]]);
@@ -421,8 +481,9 @@ $('rstyle').addEventListener('change',()=>{localStorage.setItem('rstyle',$('rsty
 $('btnQPrint').onclick=async()=>{if(!writeCh){if(device)await tryReconnect();else{try{await connectPrinter();}catch(e){log(errText(e));}}}flushQueue();};
 $('btnQClear').onclick=()=>{if(confirm('Очистить очередь печати ('+queue.length+' шт.)?')){queue=[];saveQueue();}};
 $('btnFeedClear').onclick=()=>{if(confirm('Очистить ленту чеков?')){feed=[];lsSet('feed',feed);drawFeed(false);}};
+$('btnResetAll').onclick=()=>{if(confirm('Сбросить статистику, ёлку и нумерацию чеков (следующий чек будет №1)?')){stats={printed:0,wishes:0,themes:{},endings:{},events:{}};saveStats();treeN=0;localStorage.setItem('treeN','0');drawTree();localStorage.removeItem('rcN');render();}};
 $('btnStatsReset').onclick=()=>{if(confirm('Обнулить статистику вечера?')){stats={printed:0,wishes:0,themes:{},endings:{},events:{}};saveStats();}};
-drawFeed(false);updQueueUI();renderStats();
+drawFeed(false);updQueueUI();renderStats();drawTree();
 if(document.fonts&&document.fonts.load)document.fonts.load('8px "Press Start 2P"').then(()=>render()).catch(()=>{});
 (function(){
   const lev=$('slot').querySelector('.lever'),ball=lev.querySelector('.ball');

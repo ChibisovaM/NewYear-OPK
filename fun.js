@@ -132,12 +132,15 @@ $('btnSnd').addEventListener('click',e=>{e.stopPropagation();sndOn=!sndOn;localS
 
 // ================= Снег + снеговик =================
 const snowEl=$('snow'),flakes=[];
-for(let i=0;i<46;i++){
-  const el=document.createElement('i'),sz=[4,4,8][i%3];
+let blizz=false,snowMul=1,wind=0;
+function mkFlake(extra,i){
+  const el=document.createElement('i'),sz=[4,4,8][(i||0)%3];
   el.style.width=el.style.height=sz+'px';el.style.opacity=(0.55+Math.random()*0.45).toFixed(2);
   snowEl.appendChild(el);
-  flakes.push({el,sz,x:rnd(0,innerWidth),y:rnd(0,innerHeight),vy:rnd(35,90),ph:rnd(0,6),amp:rnd(8,22)});
+  flakes.push({el,sz,x:rnd(0,innerWidth),y:extra?rnd(-innerHeight,0):rnd(0,innerHeight),vy:rnd(35,90),ph:rnd(0,6),amp:rnd(8,22),extra:!!extra});
 }
+for(let i=0;i<46;i++)mkFlake(false,i);
+window.blizzard=on=>{blizz=!!on;if(blizz&&!flakes.some(f=>f.extra)){for(let i=0;i<90;i++)mkFlake(true,i);}};
 const fl=$('fixlayer');
 const man=mkSprite(MAN,MAN_ROWS,4,'snowman',fl);
 const bub=document.createElement('div');bub.className='bubble';bub.style.display='none';fl.appendChild(bub);
@@ -272,10 +275,17 @@ function updLayer(){
 function frame(now){
   updLayer();
   const dt=Math.min(0.05,(now-last)/1000);last=now;
-  for(const f of flakes){
-    f.y+=f.vy*dt;f.ph+=dt;const x=f.x+Math.sin(f.ph)*f.amp;
-    if(f.y>innerHeight+10){f.y=-10;f.x=rnd(0,innerWidth);}
-    f.el.style.transform='translate3d('+(x|0)+'px,'+(f.y|0)+'px,0)';
+  snowMul+=((blizz?2.8:1)-snowMul)*Math.min(1,dt*3);
+  wind+=((blizz?150:0)-wind)*Math.min(1,dt*3);
+  for(let i=flakes.length-1;i>=0;i--){
+    const f=flakes[i];
+    f.y+=f.vy*snowMul*dt;f.ph+=dt;f.x+=wind*dt*(f.sz/8+0.4);
+    if(f.x>innerWidth+10)f.x=-10;
+    if(f.y>innerHeight+10){
+      if(f.extra&&!blizz){f.el.remove();flakes.splice(i,1);continue;}
+      f.y=-10;f.x=rnd(0,innerWidth);
+    }
+    f.el.style.transform='translate3d('+((f.x+Math.sin(f.ph)*f.amp)|0)+'px,'+(f.y|0)+'px,0)';
   }
   mt+=dt;
   if(!ride&&!act&&pause<=0&&bubT<=0){actCool-=dt;if(actCool<=0)startAct();}
@@ -386,6 +396,18 @@ function drawFrame(){
 }
 if(window.ResizeObserver)new ResizeObserver(drawFrame).observe($('camBox'));
 addEventListener('resize',drawFrame);setTimeout(drawFrame,300);drawFrame();
+window.fxReceipt=cv=>{
+  try{
+    const w=76,h=Math.max(20,Math.round(cv.height*w/cv.width)),c=document.createElement('canvas');
+    c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.imageSmoothingEnabled=false;x.drawImage(cv,0,0,cv.width,cv.height,0,0,w,h);
+    c.className='flyrc';c.style.width='120px';c.style.height=Math.round(h*120/w)+'px';
+    const t=document.querySelector('#slot .tray'),r=t?t.getBoundingClientRect():{left:innerWidth/2-60,top:innerHeight-120,width:120};
+    c.style.left=Math.round(r.left+r.width/2-60)+'px';c.style.top=Math.round(r.top-20)+'px';
+    document.body.appendChild(c);sfx('whoosh');
+    c.animate([{transform:'translate(0,0) rotate(0deg)',opacity:1},{transform:'translate(0,-170px) rotate(-4deg)',opacity:1,offset:0.7},{transform:'translate(0,-260px) rotate(-7deg)',opacity:0}],{duration:1100,easing:'steps(11,end)'}).onfinish=()=>c.remove();
+    setTimeout(()=>{if(c.parentNode)c.remove();},1500);
+  }catch(e){}
+};
 window.fxShot=()=>{const c=$('camBox');c.classList.remove('shot');void c.offsetWidth;c.classList.add('shot');setTimeout(()=>c.classList.remove('shot'),900);};
 
 // ================= Кнопка настроек =================
