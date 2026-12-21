@@ -2,7 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Пожелания на НГ • Профком МГУ</title>
-<link rel="stylesheet" href="style.css?v=20"></head>
+<link rel="stylesheet" href="style.css?v=22"></head>
 <body>
 <script>
 (function(){var r=document.documentElement;
@@ -28,7 +28,6 @@ addEventListener('focusout',function(){setTimeout(function(){set();window.scroll
     <div class="mini">
       <div class="feedcol">
         <div id="feed" class="feed"></div>
-        <div class="treebox"><canvas id="tree" width="59" height="68"></canvas><div id="treeInfo" class="treeinfo"></div></div>
       </div>
       <div class="prev"><canvas id="preview" width="384" height="600"></canvas></div>
     </div>
@@ -52,8 +51,8 @@ addEventListener('focusout',function(){setTimeout(function(){set();window.scroll
         <div class="slot-body">
           <div class="reels">
             <div class="reel"><small>ТЕМА</small><div id="r1" class="win"><span>?</span></div></div>
-            <div class="reel"><small>ЧТО СЛУЧИТСЯ</small><div id="r2" class="win"><span>?</span></div></div>
-            <div class="reel"><small>КАК</small><div id="r3" class="win"><span>?</span></div></div>
+            <div class="reel"><small>ДЕЛО</small><div id="r2" class="win"><span>?</span></div></div>
+            <div class="reel"><small>ЮМОР</small><div id="r3" class="win"><span>?</span></div></div>
           </div>
           <div class="lever"><div class="stick"></div><div class="ball"></div></div>
         </div>
@@ -80,24 +79,28 @@ addEventListener('focusout',function(){setTimeout(function(){set();window.scroll
     <label>Яркость <input type="range" id="bright" min="-60" max="60" step="1" value="10"></label>
     <label>Таймер, сек <input type="number" id="timer" value="3" min="0" max="10"></label>
     <label class="file">Фото из файла<input type="file" id="file" accept="image/*"></label>
-    <label>Тёмность печати (energy) <input type="number" id="energy" value="14000"></label>
-    <label>Скорость (меньше = темнее) <input type="number" id="speed" value="28"></label>
+    <label>Качество печати <select id="qlevel"><option value="auto">Авто (подбирает сам)</option><option value="1">1 — светлее</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 — темнее</option><option value="manual">Ручной (поля ниже)</option></select></label>
+    <label>Дизеринг фото <select id="dmode"><option value="bayer">Bayer (ровный)</option><option value="cluster">Кластерный (самый плотный)</option><option value="fs">Флойд–Стейнберг</option></select></label>
+    <label>Режим принтера (0xBE) <select id="bemode"><option value="1">1 (рекомендуется)</option><option value="0">0 (старый)</option></select></label>
+    <label>Ручной режим: энергия <input type="number" id="energy" value="28000"></label>
+    <label>Ручной режим: скорость (больше = медленнее и темнее) <input type="number" id="speed" value="36"></label>
     <label>Прогон бумаги, строк <input type="number" id="feedLines" value="40"></label>
     <label>Размер пакета, байт <input type="number" id="chunk" value="96"></label>
-    <label>Пауза между пакетами, мс <input type="number" id="delay" value="12"></label>
+    <label>Пауза между пакетами, мс <input type="number" id="delay" value="20"></label>
   </div>
   <div class="adm">
     <div id="qinfo">Очередь печати: 0</div>
     <div class="admrow"><button id="btnQPrint" class="px" type="button">ДОПЕЧАТАТЬ ОЧЕРЕДЬ</button><button id="btnQClear" class="px" type="button">ОЧИСТИТЬ ОЧЕРЕДЬ</button><button id="btnFeedClear" class="px" type="button">ОЧИСТИТЬ ЛЕНТУ ЧЕКОВ</button></div>
     <details class="sub-box"><summary class="px">СТАТИСТИКА ВЕЧЕРА</summary><pre id="statsOut"></pre><button id="btnStatsReset" class="px" type="button">ОБНУЛИТЬ СТАТИСТИКУ</button></details>
-    <div class="admrow"><button id="btnResetAll" class="px" type="button">СБРОС: ЧЕКИ С №1, ЁЛКА, СТАТИСТИКА</button></div>
+    <div class="admrow"><button id="btnTest" class="px" type="button">ТЕСТ ПЕЧАТИ (5 УРОВНЕЙ)</button></div>
+    <div class="admrow"><button id="btnResetAll" class="px" type="button">СБРОС: ЧЕКИ С №1 И СТАТИСТИКА</button></div>
     <div class="admrow"><button id="btnKiosk" class="px" type="button">ВКЛЮЧИТЬ РЕЖИМ БУДКИ</button></div>
     <div class="hint">Выйти из режима будки: 3 быстрых нажатия на лого ОПК под фото.</div>
   </div>
-  <div id="ver" style="font-size:9px;margin-top:8px">Версия: 20</div>
+  <div id="ver" style="font-size:9px;margin-top:8px">Версия: 22</div>
   <pre id="log"></pre>
 </details>
-<script src="data.js?v=20"></script>
-<script src="app.js?v=20"></script>
-<script src="fun.js?v=20"></script>
+<script src="data.js?v=22"></script>
+<script src="app.js?v=22"></script>
+<script src="fun.js?v=22"></script>
 </body></html>

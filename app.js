@@ -55,20 +55,56 @@ function canvasToBits(cv){
     rows.push(row);}
   return rows;
 }
-async function printCanvas(cv){
+const LEVELS={1:[30,20000],2:[34,26000],3:[38,32000],4:[42,40000],5:[46,48000]};
+function coverage(rows){let b=0;for(const r of rows)for(const v of r){let n=v;while(n){b+=n&1;n>>=1;}}return b/((rows.length*W)||1);}
+function pickParams(rows,opt){
+  if(opt&&opt.level){const L=LEVELS[opt.level];return {sp:L[0],en:L[1],note:'уровень '+opt.level};}
+  const m=($('qlevel')&&$('qlevel').value)||'auto';
+  if(m==='manual')return {sp:+$('speed').value||36,en:+$('energy').value||28000,note:'ручной'};
+  if(LEVELS[m])return {sp:LEVELS[m][0],en:LEVELS[m][1],note:'уровень '+m};
+  const r=coverage(rows),t=Math.min(1,r/0.4);
+  return {sp:34+Math.round(10*t),en:28000+Math.round(20000*t),note:'авто, чёрного '+Math.round(r*100)+'%'};
+}
+async function printCanvas(cv,opt){
   if(!writeCh)throw new Error('Принтер не подключён');
-  const rows=canvasToBits(cv),en=+$('energy').value,sp=+$('speed').value,feed=+$('feedLines').value;
+  const rows=canvasToBits(cv),feed=+$('feedLines').value;
+  const P=pickParams(rows,opt),en=P.en,sp=P.sp,mode=($('bemode')&&+$('bemode').value)||0;
   const out=[];
   out.push(pkt(CMD.quality,[0x32]));
   out.push(pkt(CMD.lattice,LAT_START));
   out.push(pkt(CMD.energy,[en&255,(en>>8)&255]));
-  out.push(pkt(CMD.mode,[0x00]));
+  out.push(pkt(CMD.mode,[mode]));
   out.push(pkt(CMD.speed,[sp]));
   for(const r of rows) out.push(pkt(CMD.bitmap,Array.from(r)));
   out.push(pkt(CMD.feed,[feed&255,(feed>>8)&255]));
   out.push(pkt(CMD.lattice,LAT_END));
   const total=out.reduce((a,b)=>a+b.length,0),buf=new Uint8Array(total);let o=0;for(const p of out){buf.set(p,o);o+=p.length;}
-  log('печать '+rows.length+' строк, '+total+' байт'); await send(buf); log('отправлено');
+  log('печать '+rows.length+' строк, '+total+' байт; скорость '+sp+', энергия '+en+' ('+P.note+')'); await send(buf); log('отправлено');
+}
+function testStrip(level){
+  const c=document.createElement('canvas');c.width=W;c.height=150;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,150);x.fillStyle='#000';
+  x.font='bold 16px "Courier New", monospace';x.textBaseline='top';
+  x.fillText('УРОВЕНЬ '+level+'  v'+LEVELS[level][0]+' e'+LEVELS[level][1],8,4);
+  x.fillRect(8,28,W-16,26);
+  const gw=Math.floor((W-16-16)/3);
+  [['fs','Флойд'],['bayer','Bayer'],['cluster','Кластер']].forEach(([m,lab],i)=>{
+    const g=document.createElement('canvas');g.width=gw;g.height=60;const gx=g.getContext('2d');
+    const gr=gx.createLinearGradient(0,0,gw,0);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#000');gx.fillStyle=gr;gx.fillRect(0,0,gw,60);
+    x.drawImage(dither(g,gw,60,1,0,m),8+i*(gw+8),62);
+    x.font='bold 11px "Courier New", monospace';x.fillStyle='#000';x.fillText(lab,8+i*(gw+8),126);
+  });
+  const id=x.getImageData(0,0,W,150),d=id.data;for(let i=0;i<d.length;i+=4){const v=d[i]<200?0:255;d[i]=d[i+1]=d[i+2]=v;}x.putImageData(id,0,0);
+  return c;
+}
+async function printTest(){
+  if(busy||printing||flushing){alert('Подожди, принтер занят.');return;}
+  if(!writeCh){if(device)await tryReconnect();else{try{await connectPrinter();}catch(e){log('принтер: '+errText(e));}}}
+  if(!writeCh){alert('Принтер не подключён.');return;}
+  printing=true;
+  try{for(let l=1;l<=5;l++){await printCanvas(testStrip(l),{level:l});await sleep(800);}}
+  catch(e){log('ОШИБКА теста '+errText(e));alert('Ошибка: '+errText(e));writeCh=null;setStatus('отключён',false);}
+  printing=false;
 }
 
 // ---------- Камера ----------
@@ -114,12 +150,19 @@ function compose(name,ev,en){
 }
 
 // ---------- Дизеринг ----------
-function dither(src,w,h,contrast,bright){
+const BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]],CLUST=[[12,5,6,13],[4,0,1,7],[11,3,2,8],[15,10,9,14]];
+function dither(src,w,h,contrast,bright,mode){
+  mode=mode||(($('dmode')&&$('dmode').value)||'bayer');
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(src,0,0,w,h);
   const id=x.getImageData(0,0,w,h),d=id.data,g=new Float32Array(w*h);
   for(let i=0;i<w*h;i++){let v=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2];v=(v-128)*contrast+128+bright;g[i]=Math.max(0,Math.min(255,v));}
-  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=y*w+xx,old=g[i],nw=old<128?0:255,e=old-nw;g[i]=nw;
-    if(xx+1<w)g[i+1]+=e*7/16; if(y+1<h){if(xx>0)g[i+w-1]+=e*3/16;g[i+w]+=e*5/16;if(xx+1<w)g[i+w+1]+=e/16;}}
+  if(mode==='fs'){
+    for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=y*w+xx,old=g[i],nw=old<128?0:255,e=old-nw;g[i]=nw;
+      if(xx+1<w)g[i+1]+=e*7/16; if(y+1<h){if(xx>0)g[i+w-1]+=e*3/16;g[i+w]+=e*5/16;if(xx+1<w)g[i+w+1]+=e/16;}}
+  }else{
+    const Mx=mode==='cluster'?CLUST:BAYER;
+    for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=y*w+xx,t=(Mx[y&3][xx&3]+0.5)*(255/16);g[i]=g[i]>t?255:0;}
+  }
   for(let i=0;i<w*h;i++){d[i*4]=d[i*4+1]=d[i*4+2]=g[i];d[i*4+3]=255;}
   x.putImageData(id,0,0);return c;
 }
@@ -242,48 +285,6 @@ function render(){
 }
 ['title','org','name','contrast','bright'].forEach(i=>$(i).addEventListener('input',render));
 
-// ---------- Ёлка вечера ----------
-const TREE_W=59,TREE_H=68;
-const TREE_CELLS=(()=>{const cells=[];[[6,20,2,14],[18,34,6,20],[32,50,10,27]].forEach(([r0,r1,h0,h1])=>{for(let r=r0;r<=r1;r++){const hw=Math.round(h0+(h1-h0)*(r-r0)/(r1-r0));for(let x=29-hw;x<=29+hw;x++)cells.push([x,r]);}});return cells;})();
-const TREE_SET=new Set(TREE_CELLS.map(c=>c[0]+','+c[1]));
-const TREE_ORN=(()=>{
-  let s=7;const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
-  const shuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
-  const has=(x,y)=>TREE_SET.has(x+','+y);
-  const big=[],small=[];
-  const candB=shuffle(TREE_CELLS.filter(([x,y])=>has(x+1,y)&&has(x,y+1)&&has(x+1,y+1)&&has(x-1,y)&&has(x+2,y)));
-  for(const c of candB){if(big.every(o=>Math.max(Math.abs(o[0]-c[0]),Math.abs(o[1]-c[1]))>=3))big.push([c[0],c[1],2]);}
-  const near=(c,list,d)=>list.some(o=>c[0]>=o[0]-d&&c[0]<=o[0]+o[2]-1+d&&c[1]>=o[1]-d&&c[1]<=o[1]+o[2]-1+d);
-  const candS=shuffle(TREE_CELLS.filter(([x,y])=>has(x-1,y)&&has(x+1,y)&&has(x,y-1)&&has(x,y+1)));
-  for(const c of candS){if(!near(c,big,1)&&!near(c,small,1))small.push([c[0],c[1],1]);}
-  return big.concat(small);
-})();
-const ORN_COL=['#ff4a3d','#ffe074','#4aa8ff','#ffffff','#b36bff','#ff9a3d'];
-let treeN=+localStorage.getItem('treeN')||0;
-function drawTree(flashIdx,flashOn){
-  const cv=$('tree');if(!cv)return;
-  const x=cv.getContext('2d');x.clearRect(0,0,TREE_W,TREE_H);
-  TREE_CELLS.forEach(([cx,cy])=>{
-    const edge=!TREE_SET.has((cx-1)+','+cy)||!TREE_SET.has((cx+1)+','+cy);
-    x.fillStyle=edge?'#14543a':(((cx+cy)%5===0)?'#2a9a5a':'#1e7a46');x.fillRect(cx,cy,1,1);
-  });
-  x.fillStyle='#6b4a2a';x.fillRect(25,51,9,8);x.fillStyle='#4a3219';x.fillRect(25,51,2,8);
-  x.fillStyle='#ffe074';x.fillRect(28,0,3,6);x.fillRect(26,2,7,2);x.fillStyle='#ffffff';x.fillRect(29,2,1,2);
-  x.fillStyle='#f4f7ff';x.fillRect(2,59,55,4);x.fillStyle='#c9d6ee';x.fillRect(2,63,55,2);
-  const n=Math.min(treeN,TREE_ORN.length);
-  for(let i=0;i<n;i++){
-    const [ox,oy,sz]=TREE_ORN[i];
-    x.fillStyle=(i===flashIdx&&flashOn)?'#ffffff':ORN_COL[i%ORN_COL.length];x.fillRect(ox,oy,sz,sz);
-    if(sz===2){x.fillStyle='#ffffff';x.fillRect(ox,oy,1,1);}
-  }
-  const inf=$('treeInfo');if(inf)inf.textContent='НА ЁЛКЕ: '+treeN+(treeN>=TREE_ORN.length?' ★ ПОЛНАЯ':'');
-}
-function addBall(){
-  treeN++;localStorage.setItem('treeN',String(treeN));
-  const idx=Math.min(treeN,TREE_ORN.length)-1;let k=0;
-  const iv=setInterval(()=>{drawTree(idx,k%2===0);if(++k>=8){clearInterval(iv);drawTree();}},140);
-}
-
 // ---------- Очередь печати, статистика, лента ----------
 const lsGet=(k,dflt)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?dflt:v;}catch(e){return dflt;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){log('память переполнена: '+k);}};
@@ -301,7 +302,6 @@ async function flushQueue(){
     while(queue.length&&writeCh&&!printing){
       const cv=await urlToCanvas(queue[0].url);
       await printCanvas(cv);
-      if(queue[0].count)addBall();
       queue.shift();saveQueue();stats.printed++;saveStats();n++;
       await sleep(1500);
     }
@@ -470,8 +470,8 @@ async function printNow(){
     if(!writeCh&&device)await tryReconnect();
     if(writeCh){await printCanvas(cv);ok=true;}
   }catch(e){log('ОШИБКА печати '+errText(e));writeCh=null;setStatus('отключён',false);}
-  if(ok){window.sfx&&sfx('done');stats.printed++;saveStats();window.fxReceipt&&fxReceipt(cv);if(parts&&!parts.tree){parts.tree=true;addBall();}}
-  else{let cnt=false;if(parts&&!parts.tree){parts.tree=true;cnt=true;}enqueue(cv,cnt);window.sfx&&sfx('tick');window.manSay&&manSay('Принтер не отвечает. Чек в очереди!',3.2,1);}
+  if(ok){window.sfx&&sfx('done');stats.printed++;saveStats();window.fxReceipt&&fxReceipt(cv);}
+  else{enqueue(cv);window.sfx&&sfx('tick');window.manSay&&manSay('Принтер не отвечает. Чек в очереди!',3.2,1);}
   if(!parts||!parts.fed){if(parts)parts.fed=true;addFeed(cv);}
   printing=false;busy=false;setPhase('done');
   setActions([['СЛЕДУЮЩИЙ ГОСТЬ',nextGuest],['ПЕЧАТЬ ЕЩЁ РАЗ',printNow]]);
@@ -486,9 +486,13 @@ $('rstyle').addEventListener('change',()=>{localStorage.setItem('rstyle',$('rsty
 $('btnQPrint').onclick=async()=>{if(!writeCh){if(device)await tryReconnect();else{try{await connectPrinter();}catch(e){log(errText(e));}}}flushQueue();};
 $('btnQClear').onclick=()=>{if(confirm('Очистить очередь печати ('+queue.length+' шт.)?')){queue=[];saveQueue();}};
 $('btnFeedClear').onclick=()=>{if(confirm('Очистить ленту чеков?')){feed=[];lsSet('feed',feed);drawFeed(false);}};
-$('btnResetAll').onclick=()=>{if(confirm('Сбросить статистику, ёлку и нумерацию чеков (следующий чек будет №1)?')){stats={printed:0,wishes:0,themes:{},endings:{},events:{}};saveStats();treeN=0;localStorage.setItem('treeN','0');drawTree();localStorage.removeItem('rcN');render();}};
+$('btnResetAll').onclick=()=>{if(confirm('Сбросить статистику и нумерацию чеков (следующий чек будет №1)?')){stats={printed:0,wishes:0,themes:{},endings:{},events:{}};saveStats();localStorage.removeItem('rcN');render();}};
+$('btnTest').onclick=printTest;
+$('qlevel').value=localStorage.getItem('qlevel')||'auto';$('qlevel').addEventListener('change',()=>localStorage.setItem('qlevel',$('qlevel').value));
+$('dmode').value=localStorage.getItem('dmode')||'bayer';$('dmode').addEventListener('change',()=>{localStorage.setItem('dmode',$('dmode').value);render();});
+$('bemode').value=localStorage.getItem('bemode')||'1';$('bemode').addEventListener('change',()=>localStorage.setItem('bemode',$('bemode').value));
 $('btnStatsReset').onclick=()=>{if(confirm('Обнулить статистику вечера?')){stats={printed:0,wishes:0,themes:{},endings:{},events:{}};saveStats();}};
-drawFeed(false);updQueueUI();renderStats();drawTree();
+drawFeed(false);updQueueUI();renderStats();
 if(document.fonts&&document.fonts.load)document.fonts.load('8px "Press Start 2P"').then(()=>render()).catch(()=>{});
 (function(){
   const lev=$('slot').querySelector('.lever'),ball=lev.querySelector('.ball');
